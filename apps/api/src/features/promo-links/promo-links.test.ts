@@ -4,13 +4,18 @@ import { Elysia } from "elysia"
 import { eq, sql } from "drizzle-orm"
 import { db } from "@/db"
 import {
+  account,
+  member,
   organization,
   promoLinks,
   user,
   userAndGrantedCredits,
+  verification,
 } from "@/db/schema"
 import { billingService } from "@/features/billing"
+import { auth } from "@/lib/auth"
 import {
+  claimAndFulfillPromoLinkForUser,
   claimPromoLinkForUser,
   createPromoLink,
   deletePromoLink,
@@ -25,9 +30,12 @@ const createdUserIds: string[] = []
 const createdOrgIds: string[] = []
 const createdPromoLinkIds: string[] = []
 
-async function createTestUser(emailPrefix = "promo-user") {
+async function createTestUser(
+  emailPrefix = "promo-user",
+  domain = "example.com",
+) {
   const id = `user_${randomUUID().slice(0, 8)}`
-  const email = `${emailPrefix}-${id}@example.com`
+  const email = `${emailPrefix}-${id}@${domain}`
   await db.insert(user).values({
     id,
     name: `Test ${id}`,
@@ -303,5 +311,182 @@ describe("promo-links feature", () => {
     expect(extractPromoCodeFromHeaders(headersWithCustomHeader)).toBe(
       "header_code",
     )
+  })
+
+  test("claimAndFulfillPromoLinkForUser claims and fulfills for existing Google/social user with an organization and is idempotent", async () => {
+    const code = `google_${randomUUID().slice(0, 8)}`
+    const link = await createPromoLink({
+      code,
+      description: "Existing Google user promo pack",
+      credits: 1500,
+      maxUses: 5,
+      enabled: true,
+    })
+    createdPromoLinkIds.push(link.id)
+
+    const existingUser = await createTestUser("googleuser")
+    const orgId = await createTestOrg()
+    await db.insert(member).values({
+      id: `mem_${randomUUID().slice(0, 8)}`,
+      organizationId: orgId,
+      userId: existingUser.id,
+      role: "owner",
+    })
+
+    // First claim + fulfillment for existing user with an existing org
+    const firstResult = await claimAndFulfillPromoLinkForUser({
+      userId: existingUser.id,
+      email: existingUser.email,
+      code,
+      activeOrganizationId: orgId,
+    })
+    expect(firstResult).toEqual({
+      claimed: true,
+      alreadyClaimed: false,
+      fulfilledCount: 1,
+      credits: 1500,
+      organizationId: orgId,
+    })
+
+    const balancesAfterFirst = await billingService.getBalances(orgId)
+    expect(balancesAfterFirst.paygBalance).toBe(1500n)
+
+    // Repeat call (e.g. session hook + client /claim fallback) is idempotent
+    const secondResult = await claimAndFulfillPromoLinkForUser({
+      userId: existingUser.id,
+      email: existingUser.email,
+      code,
+      activeOrganizationId: orgId,
+    })
+    expect(secondResult).toEqual({
+      claimed: false,
+      alreadyClaimed: true,
+      fulfilledCount: 0,
+      credits: 1500,
+      organizationId: orgId,
+    })
+
+    const balancesAfterSecond = await billingService.getBalances(orgId)
+    expect(balancesAfterSecond.paygBalance).toBe(1500n)
+  })
+
+  test("existing Google-only user signing up with email/password + promo link receives OTP, sets password, and claims promo credits", async () => {
+    const code = `google2email_${randomUUID().slice(0, 8)}`
+    const link = await createPromoLink({
+      code,
+      description: "Google-to-Email promo pack",
+      credits: 2000,
+      maxUses: 5,
+      enabled: true,
+    })
+    createdPromoLinkIds.push(link.id)
+
+    // 1. Simulate a user who originally joined via Google OAuth (has user row + org, no credential account)
+    const googleUser = await createTestUser("google-existing", "sohizi.test")
+    await db
+      .update(user)
+      .set({ emailVerified: true })
+      .where(eq(user.id, googleUser.id))
+    const orgId = await createTestOrg()
+    await db.insert(member).values({
+      id: `mem_${randomUUID().slice(0, 8)}`,
+      organizationId: orgId,
+      userId: googleUser.id,
+      role: "owner",
+    })
+    await db.insert(account).values({
+      id: `acc_${randomUUID().slice(0, 8)}`,
+      userId: googleUser.id,
+      providerId: "google",
+      issuer: "https://accounts.google.com",
+      accountId: `google_${randomUUID().slice(0, 8)}`,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    })
+
+    const newPassword = "NewSecurePassword123!"
+
+    // 2. User visits /sign-up?promo=... and submits Email Sign-Up form with their Google email
+    const signUpReq = new Request(
+      "http://localhost:3030/api/auth/sign-up/email",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: process.env.FRONTEND_URL || "http://localhost:3000",
+          "x-promo-code": code,
+        },
+        body: JSON.stringify({
+          name: "Google User",
+          email: googleUser.email,
+          password: newPassword,
+        }),
+      },
+    )
+    const signUpRes = await auth.handler(signUpReq)
+    expect(signUpRes.status).toBe(200)
+
+    // Wait briefly for background onExistingUserSignUp hook to store OTP and pending password hash
+    await new Promise((r) => setTimeout(r, 100))
+
+    const otpData = await auth.api.getVerificationOTP({
+      query: {
+        email: googleUser.email,
+        type: "email-verification",
+      },
+    })
+    expect(otpData.otp).toBeString()
+    expect(otpData.otp?.length).toBe(6)
+
+    // 3. User enters the 6-digit OTP on the sign-up verification step
+    const verifyReq = new Request(
+      "http://localhost:3030/api/auth/email-otp/verify-email",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: process.env.FRONTEND_URL || "http://localhost:3000",
+          "x-promo-code": code,
+        },
+        body: JSON.stringify({
+          email: googleUser.email,
+          otp: otpData.otp,
+        }),
+      },
+    )
+    const verifyRes = await auth.handler(verifyReq)
+    expect(verifyRes.status).toBe(200)
+
+    // 4. Subsequent signIn.email with the newly set password succeeds and promo credits are granted!
+    const signInReq = new Request(
+      "http://localhost:3030/api/auth/sign-in/email",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: process.env.FRONTEND_URL || "http://localhost:3000",
+          "x-promo-code": code,
+        },
+        body: JSON.stringify({
+          email: googleUser.email,
+          password: newPassword,
+        }),
+      },
+    )
+    const signInRes = await auth.handler(signInReq)
+    expect(signInRes.status).toBe(200)
+
+    const balances = await billingService.getBalances(orgId)
+    expect(balances.paygBalance).toBe(2000n)
+
+    // Cleanup verification rows for this test email
+    await db
+      .delete(verification)
+      .where(
+        eq(
+          verification.identifier,
+          `email-verification-otp-${googleUser.email}`,
+        ),
+      )
   })
 })

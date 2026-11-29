@@ -13,6 +13,7 @@ export const authMiddleware = new Elysia({ name: "auth-middleware" }).derive(
       user: session.user,
       session: session.session as typeof session.session & {
         activeOrganizationId: string | null
+        impersonatedBy?: string | null
       },
     }
   },

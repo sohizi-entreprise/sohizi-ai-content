@@ -41,6 +41,7 @@ type AdminPath =
   | "/admin/commands"
   | "/admin/skills"
   | "/admin/promo-links"
+  | "/admin/users"
   | "/admin/categories/models"
   | "/admin/categories/content"
 
@@ -55,7 +56,7 @@ function AdminLayout() {
       navigate({ to: "/sign-in" })
       return
     }
-    if (session.user.type !== "admin") {
+    if (session.user.role !== "admin") {
       navigate({ to: "/" })
     }
   }, [session, isPending, navigate])
@@ -68,7 +69,7 @@ function AdminLayout() {
     )
   }
 
-  if (session.user.type !== "admin") {
+  if (session.user.role !== "admin") {
     return null
   }
 
@@ -90,6 +91,7 @@ function AdminLayout() {
               <AdminNavLink to="/admin/commands">Commands</AdminNavLink>
               <AdminNavLink to="/admin/skills">Skills</AdminNavLink>
               <AdminNavLink to="/admin/promo-links">Promo links</AdminNavLink>
+              <AdminNavLink to="/admin/users">Users</AdminNavLink>
               <CategoriesNavMenu />
             </nav>
           </div>

@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto"
 import type { PromoLink } from "@/db/schema"
 import { billingService } from "@/features/billing/service"
 import { BadRequest, Conflict, NotFound } from "@/features/error"
+import { captureUnexpectedError, logSentryWarning } from "@/sentry"
 import * as repo from "./repo"
 import {
   PROMO_COOKIE_NAME,
@@ -229,11 +230,94 @@ export const fulfillUserGrantedCredits = async (input: {
       fulfilled += 1
     } catch (error) {
       await repo.revertGrantedCreditClaim(claim.id).catch(() => undefined)
+      captureUnexpectedError(error, {
+        service: "api",
+        feature: "promo_links",
+        action: "fulfill_granted_credits",
+      })
       throw error
     }
   }
 
   return fulfilled
+}
+
+export type ClaimAndFulfillPromoResult = {
+  claimed: boolean
+  alreadyClaimed: boolean
+  fulfilledCount: number
+  credits: number
+  organizationId: string | null
+}
+
+export const claimAndFulfillPromoLinkForUser = async (input: {
+  userId: string
+  email: string
+  code: string
+  activeOrganizationId?: string | null
+}): Promise<ClaimAndFulfillPromoResult | null> => {
+  const trimmedCode = input.code.trim()
+  if (!trimmedCode) return null
+
+  const existingLink = await repo.getPromoLinkByCode(trimmedCode)
+  if (!existingLink) {
+    logSentryWarning("Promo link claim failed: code not found", {
+      feature: "promo_links",
+      promo_code: trimmedCode,
+      user_id: input.userId,
+    })
+    return null
+  }
+
+  const existingClaim = await repo.getUserClaimForPromoLink({
+    userId: input.userId,
+    email: input.email,
+    promoLinkId: existingLink.id,
+  })
+
+  let claim = existingClaim
+  const alreadyClaimed = Boolean(existingClaim)
+
+  if (!claim) {
+    claim = await repo.claimPromoLinkInTransaction({
+      userId: input.userId,
+      email: input.email,
+      code: trimmedCode,
+    })
+    if (!claim) {
+      logSentryWarning(
+        "Promo link claim rejected: link disabled, expired, or exhausted",
+        {
+          feature: "promo_links",
+          promo_code: trimmedCode,
+          promo_link_id: existingLink.id,
+          user_id: input.userId,
+        },
+      )
+      return null
+    }
+  }
+
+  const targetOrgId = await repo.resolveUserTargetOrganizationId(
+    input.userId,
+    input.activeOrganizationId,
+  )
+
+  let fulfilledCount = 0
+  if (targetOrgId) {
+    fulfilledCount = await fulfillUserGrantedCredits({
+      userId: input.userId,
+      organizationId: targetOrgId,
+    })
+  }
+
+  return {
+    claimed: !alreadyClaimed,
+    alreadyClaimed,
+    fulfilledCount,
+    credits: Number(claim.credits),
+    organizationId: targetOrgId,
+  }
 }
 
 export const extractPromoCodeFromHeaders = (

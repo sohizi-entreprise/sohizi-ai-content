@@ -28,7 +28,7 @@ function RouteComponent() {
   }, [projectId])
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-background pr-2">
+    <div className="flex h-full w-full flex-col overflow-hidden bg-background pr-2">
       <AppHeader />
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <AppNavBar />

@@ -1,5 +1,6 @@
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
+import { Badge } from "@sohizi/ui/badge"
 import { Button } from "@sohizi/ui/button"
 import { Spinner } from "@sohizi/ui/spinner"
 import { Input } from "@sohizi/ui/input"
@@ -13,11 +14,19 @@ import {
   CardTitle,
 } from "@sohizi/ui/card"
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@sohizi/ui/input-otp"
+import { PENDING_PROMO_STORAGE_KEY } from "./sign-up"
 import { emailOtp, signIn } from "@/lib/auth-client"
+import { logBrowserSentryWarning } from "@/lib/sentry-client"
 
 export const Route = createFileRoute("/sign-in")({
   component: SignInPage,
 })
+
+type PromoInfo = {
+  code: string
+  credits: number
+  description: string
+}
 
 type Step =
   "form" | "verify-otp" | "forgot-email" | "forgot-otp" | "forgot-new-password"
@@ -34,13 +43,46 @@ function SignInPage() {
   const [step, setStep] = useState<Step>("form")
   const [resending, setResending] = useState(false)
   const [resent, setResent] = useState(false)
+  const [promoInfo, setPromoInfo] = useState<PromoInfo | null>(null)
+  const otpSubmittingRef = useRef(false)
+
+  useEffect(() => {
+    const searchParams = new URLSearchParams(window.location.search)
+    const promoCode =
+      searchParams.get("promo")?.trim() ||
+      sessionStorage.getItem(PENDING_PROMO_STORAGE_KEY)?.trim() ||
+      null
+    if (!promoCode) return
+
+    void fetch(`/api/promo-links/${encodeURIComponent(promoCode)}`, {
+      credentials: "include",
+    })
+      .then(async (res) => {
+        if (!res.ok) return
+        const data = (await res.json()) as PromoInfo
+        setPromoInfo(data)
+        sessionStorage.setItem(PENDING_PROMO_STORAGE_KEY, data.code)
+      })
+      .catch(() => undefined)
+  }, [])
+
+  const promoRequestOptions = promoInfo
+    ? {
+        headers: {
+          "x-promo-code": promoInfo.code,
+        },
+      }
+    : undefined
 
   const handleEmailSignIn = async (e: React.FormEvent) => {
     e.preventDefault()
     setError("")
     setLoading(true)
 
-    const { error: signInError } = await signIn.email({ email, password })
+    const { error: signInError } = await signIn.email(
+      { email, password },
+      promoRequestOptions,
+    )
 
     if (signInError) {
       if (signInError.code === "EMAIL_NOT_VERIFIED") {
@@ -50,6 +92,10 @@ function SignInPage() {
         })
         setStep("verify-otp")
       } else {
+        logBrowserSentryWarning("Email sign-in failed", {
+          feature: "auth",
+          error_code: signInError.code ?? "unknown",
+        })
         setError(signInError.message || "Failed to sign in")
       }
       setLoading(false)
@@ -59,30 +105,51 @@ function SignInPage() {
     navigate({ to: "/" })
   }
 
-  const handleVerifyOtp = async () => {
-    if (otp.length !== 6) return
+  const handleVerifyOtp = async (codeToVerify = otp) => {
+    if (codeToVerify.length !== 6 || otpSubmittingRef.current) return
+    otpSubmittingRef.current = true
     setError("")
     setLoading(true)
 
-    const { error: verifyError } = await emailOtp.verifyEmail({ email, otp })
-
-    if (verifyError) {
-      setError(verifyError.message || "Invalid code. Please try again.")
-      setLoading(false)
-      return
-    }
-
-    const { error: signInError } = await signIn.email({ email, password })
-
-    if (signInError) {
-      setError(
-        signInError.message || "Verification succeeded but sign-in failed.",
+    try {
+      const { error: verifyError } = await emailOtp.verifyEmail(
+        {
+          email,
+          otp: codeToVerify,
+        },
+        promoRequestOptions,
       )
-      setLoading(false)
-      return
-    }
 
-    navigate({ to: "/" })
+      if (verifyError) {
+        logBrowserSentryWarning("Sign-in email verification OTP failed", {
+          feature: "auth",
+          error_code: verifyError.code ?? "unknown",
+        })
+        setError(verifyError.message || "Invalid code. Please try again.")
+        return
+      }
+
+      const { error: signInError } = await signIn.email(
+        { email, password },
+        promoRequestOptions,
+      )
+
+      if (signInError) {
+        logBrowserSentryWarning("Sign-in after email verification failed", {
+          feature: "auth",
+          error_code: signInError.code ?? "unknown",
+        })
+        setError(
+          signInError.message || "Verification succeeded but sign-in failed.",
+        )
+        return
+      }
+
+      navigate({ to: "/" })
+    } finally {
+      otpSubmittingRef.current = false
+      setLoading(false)
+    }
   }
 
   const handleForgotSubmitEmail = async (e: React.FormEvent) => {
@@ -96,6 +163,10 @@ function SignInPage() {
     })
 
     if (sendError) {
+      logBrowserSentryWarning("Send password reset OTP failed", {
+        feature: "auth",
+        error_code: sendError.code ?? "unknown",
+      })
       setError(sendError.message || "Failed to send reset code.")
       setLoading(false)
       return
@@ -106,25 +177,34 @@ function SignInPage() {
     setLoading(false)
   }
 
-  const handleForgotVerifyOtp = async () => {
-    if (otp.length !== 6) return
+  const handleForgotVerifyOtp = async (codeToVerify = otp) => {
+    if (codeToVerify.length !== 6 || otpSubmittingRef.current) return
+    otpSubmittingRef.current = true
     setError("")
     setLoading(true)
 
-    const { error: checkError } = await emailOtp.checkVerificationOtp({
-      email,
-      otp,
-      type: "forget-password",
-    })
+    try {
+      const { error: checkError } = await emailOtp.checkVerificationOtp({
+        email,
+        otp: codeToVerify,
+        type: "forget-password",
+      })
 
-    if (checkError) {
-      setError(checkError.message || "Invalid code. Please try again.")
+      if (checkError) {
+        logBrowserSentryWarning("Password reset OTP check failed", {
+          feature: "auth",
+          error_code: checkError.code ?? "unknown",
+        })
+        setError(checkError.message || "Invalid code. Please try again.")
+        return
+      }
+
+      setOtp(codeToVerify)
+      setStep("forgot-new-password")
+    } finally {
+      otpSubmittingRef.current = false
       setLoading(false)
-      return
     }
-
-    setStep("forgot-new-password")
-    setLoading(false)
   }
 
   const handleResetPassword = async (e: React.FormEvent) => {
@@ -150,8 +230,25 @@ function SignInPage() {
     })
 
     if (resetError) {
+      logBrowserSentryWarning("Password reset with OTP failed", {
+        feature: "auth",
+        error_code: resetError.code ?? "unknown",
+      })
       setError(resetError.message || "Failed to reset password.")
       setLoading(false)
+      return
+    }
+
+    const { error: signInError } = await signIn.email(
+      {
+        email,
+        password: newPassword,
+      },
+      promoRequestOptions,
+    )
+
+    if (!signInError) {
+      navigate({ to: "/" })
       return
     }
 
@@ -176,6 +273,11 @@ function SignInPage() {
     })
 
     if (resendError) {
+      logBrowserSentryWarning("Resend OTP on sign-in failed", {
+        feature: "auth",
+        otp_type: type,
+        error_code: resendError.code ?? "unknown",
+      })
       setError(resendError.message || "Failed to resend code.")
     } else {
       setResent(true)
@@ -185,11 +287,14 @@ function SignInPage() {
   }
 
   const handleGoogleSignIn = async () => {
-    await signIn.social({
-      provider: "google",
-      callbackURL: window.location.origin + "/",
-      errorCallbackURL: window.location.origin + "/auth-error",
-    })
+    await signIn.social(
+      {
+        provider: "google",
+        callbackURL: window.location.origin + "/",
+        errorCallbackURL: window.location.origin + "/auth-error",
+      },
+      promoRequestOptions,
+    )
   }
 
   const goBack = () => {
@@ -231,6 +336,13 @@ function SignInPage() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
+          {promoInfo && (
+            <div className="mb-2 flex justify-center">
+              <Badge variant="secondary">
+                Includes {promoInfo.credits.toLocaleString()} free credits
+              </Badge>
+            </div>
+          )}
           <CardTitle className="text-2xl">{title[step]}</CardTitle>
           <CardDescription>{description[step]}</CardDescription>
         </CardHeader>
@@ -279,12 +391,14 @@ function SignInPage() {
                   <Label htmlFor="email">Email</Label>
                   <Input
                     id="email"
+                    name="email"
                     type="email"
                     placeholder="you@example.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
-                    autoComplete="email"
+                    autoComplete="username"
+                    spellCheck={false}
                     data-lpignore="true"
                     data-1p-ignore
                     data-form-type="other"
@@ -306,6 +420,7 @@ function SignInPage() {
                   </div>
                   <Input
                     id="password"
+                    name="password"
                     type="password"
                     placeholder="••••••••"
                     value={password}
@@ -318,7 +433,11 @@ function SignInPage() {
                   />
                 </div>
 
-                {error && <p className="text-sm text-destructive">{error}</p>}
+                {error && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {error}
+                  </p>
+                )}
 
                 <Button type="submit" className="w-full" disabled={loading}>
                   {loading && <Spinner />}
@@ -334,7 +453,10 @@ function SignInPage() {
                 <Label htmlFor="forgot-email">Email</Label>
                 <Input
                   id="forgot-email"
+                  name="email"
                   type="email"
+                  autoComplete="username"
+                  spellCheck={false}
                   placeholder="you@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -343,7 +465,11 @@ function SignInPage() {
                 />
               </div>
 
-              {error && <p className="text-sm text-destructive">{error}</p>}
+              {error && (
+                <p role="alert" className="text-sm text-destructive">
+                  {error}
+                </p>
+              )}
 
               <Button type="submit" className="w-full" disabled={loading}>
                 {loading && <Spinner />}
@@ -369,10 +495,10 @@ function SignInPage() {
                   maxLength={6}
                   value={otp}
                   onChange={setOtp}
-                  onComplete={
-                    step === "verify-otp"
-                      ? handleVerifyOtp
-                      : handleForgotVerifyOtp
+                  onComplete={(code) =>
+                    void (step === "verify-otp"
+                      ? handleVerifyOtp(code)
+                      : handleForgotVerifyOtp(code))
                   }
                 >
                   <InputOTPGroup>
@@ -387,7 +513,12 @@ function SignInPage() {
               </div>
 
               {error && (
-                <p className="text-sm text-destructive text-center">{error}</p>
+                <p
+                  role="alert"
+                  className="text-sm text-destructive text-center"
+                >
+                  {error}
+                </p>
               )}
 
               {resent && (
@@ -398,10 +529,10 @@ function SignInPage() {
 
               <Button
                 className="w-full"
-                onClick={
-                  step === "verify-otp"
-                    ? handleVerifyOtp
-                    : handleForgotVerifyOtp
+                onClick={() =>
+                  void (step === "verify-otp"
+                    ? handleVerifyOtp(otp)
+                    : handleForgotVerifyOtp(otp))
                 }
                 disabled={otp.length !== 6 || loading}
               >
@@ -441,7 +572,9 @@ function SignInPage() {
                 <Label htmlFor="new-password">New Password</Label>
                 <Input
                   id="new-password"
+                  name="new-password"
                   type="password"
+                  autoComplete="new-password"
                   placeholder="••••••••"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
@@ -454,7 +587,9 @@ function SignInPage() {
                 <Label htmlFor="confirm-password">Confirm Password</Label>
                 <Input
                   id="confirm-password"
+                  name="confirm-password"
                   type="password"
+                  autoComplete="new-password"
                   placeholder="••••••••"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
@@ -463,7 +598,11 @@ function SignInPage() {
                 />
               </div>
 
-              {error && <p className="text-sm text-destructive">{error}</p>}
+              {error && (
+                <p role="alert" className="text-sm text-destructive">
+                  {error}
+                </p>
+              )}
 
               <Button type="submit" className="w-full" disabled={loading}>
                 {loading && <Spinner />}

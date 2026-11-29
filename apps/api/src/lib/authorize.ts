@@ -1,5 +1,5 @@
 import { db } from "@/db"
-import { projects, member, conversations, type UserType } from "@/db/schema"
+import { projects, member, conversations, type UserRole } from "@/db/schema"
 import { eq, and } from "drizzle-orm"
 import { BadRequest, Forbidden, NotFound } from "@/features/error"
 
@@ -16,8 +16,8 @@ export function requireActiveOrganization(
   return organizationId
 }
 
-export function assertAdmin(user: { type?: UserType | string | null }) {
-  if (user.type !== "admin") {
+export function assertAdmin(user: { role?: UserRole | string | null }) {
+  if (user.role !== "admin") {
     throw new Forbidden("Admin access required")
   }
 }

@@ -492,7 +492,6 @@ export function ColibriMascot({
       >
         <motion.g style={{ rotate: lean, originX: 0.5, originY: 0.85 }}>
           <motion.g
-            initial={false}
             animate={bodyAnimate}
             transition={bodyTransition}
             style={{ originX: 0.5, originY: 0.85 }}
@@ -500,7 +499,6 @@ export function ColibriMascot({
             {CREST.map((feather) => (
               <motion.g
                 key={feather.leaf}
-                initial={false}
                 animate={{
                   rotate: reducedMotion
                     ? 0
@@ -524,14 +522,9 @@ export function ColibriMascot({
             <path d={HEAD_PATH} fill={color} />
             <path d={HEAD_PATH} fill={`url(#${shadeId})`} />
 
-            <motion.g
-              initial={false}
-              animate={faceAnimate(1)}
-              transition={faceTransition}
-            >
+            <motion.g animate={faceAnimate(1)} transition={faceTransition}>
               <motion.g style={{ x: lookX, y: lookY }}>
                 <motion.g
-                  initial={false}
                   animate={faceAnimate(0.6)}
                   transition={faceTransition}
                 >
@@ -545,7 +538,6 @@ export function ColibriMascot({
                         style={{ originX: 0.5, originY: 0.5 }}
                       >
                         <motion.g
-                          initial={false}
                           animate={
                             reducedMotion
                               ? { scaleY: 1 }
@@ -571,7 +563,6 @@ export function ColibriMascot({
                 </motion.g>
 
                 <motion.g
-                  initial={false}
                   animate={{
                     rotate: reducedMotion ? pose.beak : config.beak.rotate,
                   }}
@@ -590,11 +581,7 @@ export function ColibriMascot({
               </motion.g>
             </motion.g>
 
-            <motion.g
-              initial={false}
-              animate={faceAnimate(-0.3)}
-              transition={faceTransition}
-            >
+            <motion.g animate={faceAnimate(-0.3)} transition={faceTransition}>
               <motion.g style={{ x: shineX, y: shineY }}>
                 <rect
                   x="570"
@@ -662,7 +649,7 @@ export function ColibriMascot({
       {THOUGHT_TRAIL.map((bubble, index) => (
         <motion.g
           key={bubble.cx}
-          initial={false}
+          initial={{ opacity: 0, scale: 0.3 }}
           animate={{ opacity: thinking ? 1 : 0, scale: thinking ? 1 : 0.3 }}
           transition={pop(bubble.delay)}
           style={{ originX: 0.5, originY: 0.5 }}
@@ -674,7 +661,7 @@ export function ColibriMascot({
             fill="white"
             stroke={featureColor}
             strokeWidth="5"
-            initial={false}
+            initial={{ y: 0 }}
             animate={{ y: floating ? [0, -5, 0] : 0 }}
             transition={floating ? loop(2.2, undefined, index * 0.3) : still}
           />
@@ -682,13 +669,13 @@ export function ColibriMascot({
       ))}
 
       <motion.g
-        initial={false}
+        initial={{ opacity: 0, scale: 0.3 }}
         animate={{ opacity: thinking ? 1 : 0, scale: thinking ? 1 : 0.3 }}
         transition={pop(0.2)}
         style={{ originX: 0.15, originY: 1 }}
       >
         <motion.g
-          initial={false}
+          initial={{ y: 0, scale: 1 }}
           animate={
             floating
               ? { y: [0, -7, 0], scale: [1, 1.03, 1] }
@@ -711,7 +698,7 @@ export function ColibriMascot({
               cy={106}
               r={10}
               fill={featureColor}
-              initial={false}
+              initial={{ y: 0, opacity: 1 }}
               animate={
                 floating
                   ? { y: [0, -10, 0, 0], opacity: [0.35, 1, 0.35, 0.35] }

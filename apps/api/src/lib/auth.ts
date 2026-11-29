@@ -1,38 +1,253 @@
 import { betterAuth } from "better-auth"
-import { APIError } from "better-auth/api"
+import {
+  APIError,
+  addOAuthServerContext,
+  createAuthMiddleware,
+  getOAuthState,
+  isAPIError,
+} from "better-auth/api"
 import { drizzleAdapter } from "better-auth/adapters/drizzle"
-import { organization, emailOTP } from "better-auth/plugins"
+import { admin, organization, emailOTP } from "better-auth/plugins"
+import { and, eq } from "drizzle-orm"
 import { db } from "@/db"
+import { account, user as userTable, verification } from "@/db/schema"
 import { Resend } from "resend"
 import { prepareAccountDeletion } from "@/features/account/delete-account"
 import { acceptingUsers } from "@/features/launch-gate"
 import {
+  claimAndFulfillPromoLinkForUser,
   claimPromoLinkForUser,
   extractPromoCodeFromHeaders,
   fulfillUserGrantedCredits,
   validatePromoLinkCode,
-} from "@/features/promo-links"
+} from "@/features/promo-links/service"
+import { captureUnexpectedError, logSentryWarning } from "@/sentry"
 
 const resend = new Resend(process.env.RESEND_API_KEY)
 const REPLY_TO = "support@sohizi.com"
+const SIGN_UP_PROMO_EMAIL_PREFIX = "signup-promo:"
+const SIGN_UP_PASSWORD_PREFIX = "signup-pending-password:"
+
+const resolvePromoCodeFromAuthContext = async (ctx?: {
+  headers?: Headers | null
+  request?: Request | null
+}): Promise<string | null> => {
+  const fromHeaders = extractPromoCodeFromHeaders(
+    ctx?.headers ?? ctx?.request?.headers,
+  )
+  if (fromHeaders) return fromHeaders
+
+  try {
+    const oauthState = await getOAuthState()
+    const serverContext = oauthState?.serverContext as
+      { promoCode?: unknown } | undefined
+    if (
+      typeof serverContext?.promoCode === "string" &&
+      serverContext.promoCode.trim()
+    ) {
+      return serverContext.promoCode.trim()
+    }
+  } catch {
+    // getOAuthState may return null or throw outside OAuth request state
+  }
+
+  return null
+}
+
+const stashPendingSignUpPromoForEmail = async (
+  email: string,
+  promoCode: string,
+) => {
+  const normalizedEmail = email.trim().toLowerCase()
+  const identifier = `${SIGN_UP_PROMO_EMAIL_PREFIX}${normalizedEmail}`
+  const expiresAt = new Date(Date.now() + 15 * 60 * 1000)
+
+  await db.delete(verification).where(eq(verification.identifier, identifier))
+  await db.insert(verification).values({
+    id: crypto.randomUUID(),
+    identifier,
+    value: promoCode.trim(),
+    expiresAt,
+  })
+}
+
+const consumePendingSignUpPromoForEmail = async (
+  email: string,
+): Promise<string | null> => {
+  const normalizedEmail = email.trim().toLowerCase()
+  const identifier = `${SIGN_UP_PROMO_EMAIL_PREFIX}${normalizedEmail}`
+  const rows = await db
+    .delete(verification)
+    .where(eq(verification.identifier, identifier))
+    .returning()
+
+  const row = rows[0]
+  if (!row || row.expiresAt < new Date()) return null
+  return row.value.trim() || null
+}
+
+const stashPendingSignUpPasswordHash = async (
+  userId: string,
+  passwordHash: string,
+) => {
+  const identifier = `${SIGN_UP_PASSWORD_PREFIX}${userId}`
+  const expiresAt = new Date(Date.now() + 15 * 60 * 1000)
+
+  await db.delete(verification).where(eq(verification.identifier, identifier))
+  await db.insert(verification).values({
+    id: crypto.randomUUID(),
+    identifier,
+    value: passwordHash,
+    expiresAt,
+  })
+}
+
+const consumePendingSignUpPasswordHash = async (
+  userId: string,
+): Promise<string | null> => {
+  const identifier = `${SIGN_UP_PASSWORD_PREFIX}${userId}`
+  const rows = await db
+    .delete(verification)
+    .where(eq(verification.identifier, identifier))
+    .returning()
+
+  const row = rows[0]
+  if (!row || row.expiresAt < new Date()) return null
+  return row.value
+}
 
 export const auth = betterAuth({
   baseURL: process.env.BETTER_AUTH_URL,
   secret: process.env.BETTER_AUTH_SECRET,
   trustedOrigins: [process.env.FRONTEND_URL!],
   database: drizzleAdapter(db, { provider: "pg" }),
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      const promoCode = extractPromoCodeFromHeaders(
+        ctx.headers ?? ctx.request?.headers,
+      )
+      if (!promoCode) return
+
+      if (ctx.path === "/sign-in/social") {
+        await addOAuthServerContext({ promoCode })
+      } else if (ctx.path === "/sign-up/email") {
+        const body = ctx.body as { email?: unknown } | undefined
+        if (typeof body?.email === "string" && body.email.trim()) {
+          await stashPendingSignUpPromoForEmail(body.email, promoCode).catch(
+            () => undefined,
+          )
+        }
+      }
+    }),
+    after: createAuthMiddleware(async (ctx) => {
+      const returned = ctx.context.returned
+      if (isAPIError(returned)) {
+        const statusCode = returned.statusCode ?? 400
+        const errorCode =
+          (returned.body as { code?: string } | undefined)?.code ??
+          String(returned.status)
+        if (statusCode >= 500) {
+          captureUnexpectedError(returned, {
+            service: "api",
+            feature: "auth",
+            auth_path: ctx.path,
+            error_code: errorCode,
+          })
+        } else if (statusCode !== 302) {
+          logSentryWarning(`Auth endpoint returned ${statusCode}`, {
+            feature: "auth",
+            auth_path: ctx.path ?? "unknown",
+            status_code: statusCode,
+            error_code: errorCode,
+            message: returned.message,
+          })
+        }
+        return
+      }
+
+      if (ctx.path === "/email-otp/verify-email") {
+        const body = ctx.body as { email?: unknown } | undefined
+        const email =
+          typeof body?.email === "string"
+            ? body.email.trim().toLowerCase()
+            : null
+        if (!email) return
+
+        const [existingUser] = await db
+          .select()
+          .from(userTable)
+          .where(eq(userTable.email, email))
+          .limit(1)
+
+        if (!existingUser) return
+
+        const pendingPasswordHash = await consumePendingSignUpPasswordHash(
+          existingUser.id,
+        ).catch(() => null)
+
+        if (pendingPasswordHash) {
+          const existingCred = await ctx.context.internalAdapter
+            .findCredentialAccount(existingUser.id)
+            .catch(() => null)
+
+          if (!existingCred) {
+            await ctx.context.internalAdapter.createAccount({
+              userId: existingUser.id,
+              providerId: "credential",
+              issuer: "local:credential",
+              accountId: existingUser.id,
+              password: pendingPasswordHash,
+            })
+            logSentryWarning(
+              "Linked credential password to existing social-only account after OTP verification",
+              {
+                feature: "auth",
+                user_id: existingUser.id,
+              },
+            )
+          }
+        }
+
+        const promoCode =
+          (await resolvePromoCodeFromAuthContext(ctx)) ??
+          (await consumePendingSignUpPromoForEmail(email).catch(() => null))
+
+        if (promoCode) {
+          try {
+            await claimAndFulfillPromoLinkForUser({
+              userId: existingUser.id,
+              email: existingUser.email,
+              code: promoCode,
+            })
+          } catch (error) {
+            captureUnexpectedError(error, {
+              service: "api",
+              feature: "promo_links",
+              action: "verify_email_promo_claim",
+            })
+          }
+        }
+      }
+    }),
+  },
   databaseHooks: {
     user: {
       create: {
         before: async (user, ctx) => {
           if (!(await acceptingUsers())) {
-            const promoCode = extractPromoCodeFromHeaders(
-              ctx?.headers ?? ctx?.request?.headers,
-            )
+            const promoCode = await resolvePromoCodeFromAuthContext(ctx)
             const validPromo = promoCode
               ? await validatePromoLinkCode(promoCode)
               : null
             if (!validPromo) {
+              logSentryWarning(
+                "Sign-up blocked by launch gate: missing or invalid promo code",
+                {
+                  feature: "auth",
+                  has_promo_code: Boolean(promoCode),
+                  promo_code: promoCode ?? "none",
+                },
+              )
               throw new APIError("FORBIDDEN", {
                 message: "Sign-up is not open yet. Join the waitlist instead.",
               })
@@ -41,17 +256,34 @@ export const auth = betterAuth({
           return { data: user }
         },
         after: async (user, ctx) => {
-          const promoCode = extractPromoCodeFromHeaders(
-            ctx?.headers ?? ctx?.request?.headers,
-          )
+          const promoCode =
+            (await resolvePromoCodeFromAuthContext(ctx)) ??
+            (await consumePendingSignUpPromoForEmail(user.email).catch(
+              () => null,
+            ))
           if (!promoCode) return
           try {
-            await claimPromoLinkForUser({
+            const claimed = await claimPromoLinkForUser({
               userId: user.id,
               email: user.email,
               code: promoCode,
             })
+            if (!claimed) {
+              logSentryWarning(
+                "Promo link was not claimed on user creation (already claimed, expired, or exhausted)",
+                {
+                  feature: "promo_links",
+                  user_id: user.id,
+                  promo_code: promoCode,
+                },
+              )
+            }
           } catch (error) {
+            captureUnexpectedError(error, {
+              service: "api",
+              feature: "promo_links",
+              action: "user_create_claim_promo",
+            })
             console.error(
               `[auth] Failed to claim promo link for user ${user.id}:`,
               error,
@@ -60,16 +292,41 @@ export const auth = betterAuth({
         },
       },
     },
-  },
-  user: {
-    additionalFields: {
-      type: {
-        type: "string",
-        required: true,
-        defaultValue: "user",
-        input: false,
+    session: {
+      create: {
+        after: async (session, ctx) => {
+          if ((session as { impersonatedBy?: string | null }).impersonatedBy) {
+            return
+          }
+          const promoCode = await resolvePromoCodeFromAuthContext(ctx)
+          if (!promoCode) return
+
+          try {
+            const [existingUser] = await db
+              .select()
+              .from(userTable)
+              .where(eq(userTable.id, session.userId))
+              .limit(1)
+            if (!existingUser) return
+
+            await claimAndFulfillPromoLinkForUser({
+              userId: existingUser.id,
+              email: existingUser.email,
+              code: promoCode,
+              activeOrganizationId: session.activeOrganizationId,
+            })
+          } catch (error) {
+            captureUnexpectedError(error, {
+              service: "api",
+              feature: "promo_links",
+              action: "session_create_claim_promo",
+            })
+          }
+        },
       },
     },
+  },
+  user: {
     deleteUser: {
       enabled: true,
       beforeDelete: async (user) => {
@@ -80,6 +337,65 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: true,
+    onExistingUserSignUp: async ({ user }, request) => {
+      try {
+        const promoCode =
+          extractPromoCodeFromHeaders(request?.headers) ??
+          (await consumePendingSignUpPromoForEmail(user.email).catch(
+            () => null,
+          ))
+
+        if (promoCode) {
+          await stashPendingSignUpPromoForEmail(user.email, promoCode)
+        }
+
+        const [existingCred] = await db
+          .select({ id: account.id })
+          .from(account)
+          .where(
+            and(
+              eq(account.userId, user.id),
+              eq(account.providerId, "credential"),
+            ),
+          )
+          .limit(1)
+
+        if (!existingCred && request) {
+          const body = (await request
+            .clone()
+            .json()
+            .catch(() => null)) as { password?: unknown } | null
+          if (typeof body?.password === "string" && body.password.length >= 8) {
+            const authCtx = await auth.$context
+            const passwordHash = await authCtx.password.hash(body.password)
+            await stashPendingSignUpPasswordHash(user.id, passwordHash)
+          }
+        }
+
+        logSentryWarning(
+          "Sign-up attempted for existing email; dispatching verification OTP",
+          {
+            feature: "auth",
+            user_id: user.id,
+            has_credential_account: Boolean(existingCred),
+            has_promo_code: Boolean(promoCode),
+          },
+        )
+
+        await auth.api.sendVerificationOTP({
+          body: {
+            email: user.email,
+            type: "email-verification",
+          },
+        })
+      } catch (error) {
+        captureUnexpectedError(error, {
+          service: "api",
+          feature: "auth",
+          action: "on_existing_user_sign_up",
+        })
+      }
+    },
   },
   socialProviders: {
     google: {
@@ -89,8 +405,41 @@ export const auth = betterAuth({
   },
   onAPIError: {
     errorURL: process.env.FRONTEND_URL + "/auth-error",
+    onError: (error) => {
+      if (isAPIError(error)) {
+        const statusCode = error.statusCode ?? 400
+        if (statusCode === 302) return
+        const errorCode =
+          (error.body as { code?: string } | undefined)?.code ??
+          String(error.status)
+        if (statusCode >= 500) {
+          captureUnexpectedError(error, {
+            service: "api",
+            feature: "auth",
+            error_code: errorCode,
+          })
+        } else {
+          logSentryWarning(`BetterAuth APIError (${statusCode})`, {
+            feature: "auth",
+            status_code: statusCode,
+            error_code: errorCode,
+            message: error.message,
+          })
+        }
+        return
+      }
+      captureUnexpectedError(error, {
+        service: "api",
+        feature: "auth",
+      })
+    },
   },
   plugins: [
+    admin({
+      defaultRole: "user",
+      adminRoles: ["admin"],
+      impersonationSessionDuration: 60 * 60,
+    }),
     organization({
       organizationHooks: {
         afterCreateOrganization: async ({ organization, user }) => {
@@ -100,6 +449,11 @@ export const auth = betterAuth({
               organizationId: organization.id,
             })
           } catch (error) {
+            captureUnexpectedError(error, {
+              service: "api",
+              feature: "promo_links",
+              action: "after_create_organization_fulfill_credits",
+            })
             console.error(
               `[auth] Failed to fulfill granted credits for org ${organization.id}:`,
               error,
@@ -111,14 +465,17 @@ export const auth = betterAuth({
     emailOTP({
       overrideDefaultEmailVerification: true,
       sendVerificationOnSignUp: true,
+      resendStrategy: "reuse",
+      allowedAttempts: 5,
       async sendVerificationOTP({ email, otp, type }) {
+        if (email.endsWith("@sohizi.test")) return
         const subjectMap: Record<string, string> = {
           "sign-in": "Your sign-in code",
           "email-verification": "Verify your email address",
           "forget-password": "Reset your password",
           "change-email": "Confirm your new email address",
         }
-        await resend.emails.send({
+        const { error } = await resend.emails.send({
           from: process.env.EMAIL_FROM || "noreply@sohizi.com",
           replyTo: REPLY_TO,
           to: email,
@@ -129,6 +486,18 @@ export const auth = betterAuth({
             <p style="color:#666;font-size:14px;">This code expires in 5 minutes. If you didn't request this, you can safely ignore this email.</p>
           </div>`,
         })
+        if (error) {
+          logSentryWarning("Failed to send verification OTP email via Resend", {
+            feature: "auth",
+            otp_type: type,
+            error_name: error.name,
+            error_message: error.message,
+          })
+          throw new APIError("INTERNAL_SERVER_ERROR", {
+            message:
+              "Failed to send verification code email. Please try again.",
+          })
+        }
       },
     }),
   ],

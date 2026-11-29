@@ -6,7 +6,12 @@ import { Card, CardContent } from "@sohizi/ui/card"
 import { Spinner } from "@sohizi/ui/spinner"
 import { Check, LogOut } from "lucide-react"
 import { getInitials } from "../lib"
-import { authClient, organization, useSession } from "@/lib/auth-client"
+import {
+  authClient,
+  exitImpersonationOrSignOut,
+  organization,
+  useSession,
+} from "@/lib/auth-client"
 
 type Organization = {
   id: string
@@ -25,6 +30,7 @@ export function AccountProfilePage() {
   const [switchingId, setSwitchingId] = useState<string | null>(null)
   const user = session?.user
   const activeOrganizationId = session?.session.activeOrganizationId
+  const isImpersonating = Boolean(session?.session.impersonatedBy)
 
   useEffect(() => {
     void organization.list().then(({ data }) => {
@@ -42,9 +48,7 @@ export function AccountProfilePage() {
 
   const handleSignOut = async () => {
     setSigningOut(true)
-    await authClient.signOut()
-    resetAnalyticsUser()
-    navigate({ to: "/sign-in" })
+    await exitImpersonationOrSignOut(isImpersonating)
   }
 
   const handleDeleteAccount = async () => {
@@ -184,7 +188,7 @@ export function AccountProfilePage() {
           <Button
             variant="destructive"
             onClick={() => void handleDeleteAccount()}
-            disabled={deleting}
+            disabled={deleting || isImpersonating}
             className="cursor-pointer"
           >
             {deleting ? <Spinner /> : null}
