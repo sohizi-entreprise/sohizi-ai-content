@@ -37,6 +37,7 @@ const corsConfig = {
     "Cache-Control",
     "sentry-trace",
     "baggage",
+    "x-promo-code",
   ],
   credentials: true,
 }
@@ -181,6 +182,7 @@ const app = new Elysia()
   .get("/", () => "Welcome to Sohizi Labs API")
   .use(analyticsConsentRoutes)
   .use(launchGateRoutes)
+  .use(routes.promoLinkRoutes)
   .use(routes.projectRoutes)
   .use(routes.fileSystemRoutes)
   .use(routes.chatRoutes)

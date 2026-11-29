@@ -9,6 +9,7 @@ import type {
   CreateModelVendorBindingInput,
   CreateParameterInput,
   CreateParameterOptionInput,
+  CreatePromoLinkInput,
   CreateVendorInput,
   ReplaceModelParameterBinding,
   UpdateCommandInput,
@@ -17,6 +18,7 @@ import type {
   UpdateModelVendorBindingInput,
   UpdateParameterInput,
   UpdateParameterOptionInput,
+  UpdatePromoLinkInput,
   UpdateSkillInput,
   UpdateVendorInput,
   UpsertVendorOptionMapInput,
@@ -36,6 +38,7 @@ const keysFactory = {
   commands: ["admin", "commands"] as const,
   contentCategories: ["admin", "content-categories"] as const,
   skills: ["admin", "skills"] as const,
+  promoLinks: ["admin", "promo-links"] as const,
   catalogModels: (categories: string | Array<string>) =>
     [
       "catalog",
@@ -462,6 +465,38 @@ export const deleteAdminSkillMutationOptions = () =>
     mutationFn: (id: string) => requests.deleteAdminSkill(id),
     meta: {
       invalidateQueries: [keysFactory.skills],
+    },
+  })
+
+export const listAdminPromoLinksQueryOptions = () =>
+  queryOptions({
+    queryKey: keysFactory.promoLinks,
+    queryFn: requests.listAdminPromoLinks,
+  })
+
+export const createAdminPromoLinkMutationOptions = () =>
+  mutationOptions({
+    mutationFn: (input: CreatePromoLinkInput) =>
+      requests.createAdminPromoLink(input),
+    meta: {
+      invalidateQueries: [keysFactory.promoLinks],
+    },
+  })
+
+export const updateAdminPromoLinkMutationOptions = () =>
+  mutationOptions({
+    mutationFn: ({ id, input }: { id: string; input: UpdatePromoLinkInput }) =>
+      requests.updateAdminPromoLink(id, input),
+    meta: {
+      invalidateQueries: [keysFactory.promoLinks],
+    },
+  })
+
+export const deleteAdminPromoLinkMutationOptions = () =>
+  mutationOptions({
+    mutationFn: (id: string) => requests.deleteAdminPromoLink(id),
+    meta: {
+      invalidateQueries: [keysFactory.promoLinks],
     },
   })
 

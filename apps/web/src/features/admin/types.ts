@@ -312,3 +312,30 @@ export type UpdateSkillInput = Partial<{
   visibility: SkillVisibility
   categoryIds: Array<string>
 }>
+
+export type AdminPromoLink = {
+  id: string
+  code: string
+  description: string
+  credits: number
+  maxUses: number | null
+  usedCount: number
+  expiresAt: string | null
+  enabled: boolean
+  createdByUserId: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export type CreatePromoLinkInput = {
+  code?: string
+  description: string
+  credits: number
+  maxUses?: number | null
+  expiresAt?: string | null
+  enabled?: boolean
+}
+
+export type UpdatePromoLinkInput = Partial<
+  Omit<CreatePromoLinkInput, "code" | "credits">
+>

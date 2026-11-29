@@ -856,6 +856,71 @@ export const billingLedger = pgTable(
   ],
 )
 
+export const promoLinks = pgTable(
+  "promo_links",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    code: varchar("code", { length: 64 }).notNull(),
+    description: text("description").notNull(),
+    credits: bigint("credits", { mode: "bigint" }).notNull(),
+    maxUses: integer("max_uses"),
+    usedCount: integer("used_count").default(0).notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    enabled: boolean("enabled").default(true).notNull(),
+    createdByUserId: text("created_by_user_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex("promo_links_code_unique").on(table.code),
+    check("promo_links_credits_positive", sql`${table.credits} > 0`),
+    check("promo_links_used_count_nonnegative", sql`${table.usedCount} >= 0`),
+    check(
+      "promo_links_max_uses_positive",
+      sql`${table.maxUses} is null or ${table.maxUses} > 0`,
+    ),
+  ],
+)
+
+export const userAndGrantedCredits = pgTable(
+  "user_and_granted_credits",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
+    email: text("email").notNull(),
+    promoLinkId: uuid("promo_link_id")
+      .references(() => promoLinks.id, { onDelete: "restrict" })
+      .notNull(),
+    credits: bigint("credits", { mode: "bigint" }).notNull(),
+    organizationId: text("organization_id").references(() => organization.id, {
+      onDelete: "set null",
+    }),
+    claimedAt: timestamp("claimed_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    grantedAt: timestamp("granted_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("user_and_granted_credits_user_id_promo_link_id_unique").on(
+      table.userId,
+      table.promoLinkId,
+    ),
+    uniqueIndex("user_and_granted_credits_email_promo_link_id_unique").on(
+      table.email,
+      table.promoLinkId,
+    ),
+    index("user_and_granted_credits_user_id_granted_at_idx").on(
+      table.userId,
+      table.grantedAt,
+    ),
+    check(
+      "user_and_granted_credits_credits_positive",
+      sql`${table.credits} > 0`,
+    ),
+  ],
+)
+
 // ========================= VIDEO EDITOR ==========================
 
 export const videoCompositions = pgTable(
@@ -1433,6 +1498,8 @@ export type AssetVariant = typeof assetVariants.$inferSelect
 export type OrganizationWallet = typeof organizationWallets.$inferSelect
 export type BillingReservation = typeof billingReservations.$inferSelect
 export type BillingLedgerEntry = typeof billingLedger.$inferSelect
+export type PromoLink = typeof promoLinks.$inferSelect
+export type UserAndGrantedCredit = typeof userAndGrantedCredits.$inferSelect
 export type BillingReservationStatus =
   (typeof billingReservationStatusEnum.enumValues)[number]
 export type BillingLedgerKind =

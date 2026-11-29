@@ -40,6 +40,7 @@ type AdminPath =
   | "/admin/vendors"
   | "/admin/commands"
   | "/admin/skills"
+  | "/admin/promo-links"
   | "/admin/categories/models"
   | "/admin/categories/content"
 
@@ -88,6 +89,7 @@ function AdminLayout() {
               <AdminNavLink to="/admin/vendors">Vendors</AdminNavLink>
               <AdminNavLink to="/admin/commands">Commands</AdminNavLink>
               <AdminNavLink to="/admin/skills">Skills</AdminNavLink>
+              <AdminNavLink to="/admin/promo-links">Promo links</AdminNavLink>
               <CategoriesNavMenu />
             </nav>
           </div>

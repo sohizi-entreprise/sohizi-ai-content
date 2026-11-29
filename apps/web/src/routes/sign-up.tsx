@@ -1,6 +1,7 @@
 import { captureAnalyticsEvent } from "@sohizi/analytics/browser"
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
 import { useEffect, useState } from "react"
+import { Badge } from "@sohizi/ui/badge"
 import { Button } from "@sohizi/ui/button"
 import { Spinner } from "@sohizi/ui/spinner"
 import { Input } from "@sohizi/ui/input"
@@ -21,11 +22,40 @@ export const Route = createFileRoute("/sign-up")({
   component: SignUpPage,
 })
 
+type PromoInfo = {
+  code: string
+  credits: number
+  description: string
+}
+
 function SignUpPage() {
   const [acceptingUsers, setAcceptingUsers] = useState(false)
   const [gateError, setGateError] = useState(false)
+  const [promoInfo, setPromoInfo] = useState<PromoInfo | null>(null)
+  const [promoError, setPromoError] = useState<string | null>(null)
+
   const checkLaunchGate = async () => {
+    setGateError(false)
     try {
+      const searchParams = new URLSearchParams(window.location.search)
+      const promoCode = searchParams.get("promo")?.trim() || null
+
+      if (promoCode) {
+        const promoRes = await fetch(
+          `/api/promo-links/${encodeURIComponent(promoCode)}`,
+          { credentials: "include" },
+        )
+        if (promoRes.ok) {
+          const data = (await promoRes.json()) as PromoInfo
+          setPromoInfo(data)
+          setPromoError(null)
+          setAcceptingUsers(true)
+          return
+        }
+        setPromoInfo(null)
+        setPromoError("This promo link is invalid or has expired.")
+      }
+
       const response = await fetch("/api/feature-flags/ACCEPT_USERS")
       if (!response.ok) throw new Error("Unable to check launch status")
       const result = (await response.json()) as { enable: boolean }
@@ -49,6 +79,7 @@ function SignUpPage() {
   const [name, setName] = useState("")
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
+  const [confirmPassword, setConfirmPassword] = useState("")
   const [otp, setOtp] = useState("")
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
@@ -59,15 +90,30 @@ function SignUpPage() {
   const handleEmailSignUp = async (e: React.FormEvent) => {
     e.preventDefault()
     setError("")
+
+    if (password !== confirmPassword) {
+      setError("Passwords do not match.")
+      return
+    }
+
     setLoading(true)
 
     captureAnalyticsEvent("signup_started", { method: "email" })
-    const { error: signUpError } = await signUp.email({
-      name,
-      email,
-      password,
-      type: "user",
-    })
+    const { error: signUpError } = await signUp.email(
+      {
+        name,
+        email,
+        password,
+        type: "user",
+      },
+      promoInfo
+        ? {
+            headers: {
+              "x-promo-code": promoInfo.code,
+            },
+          }
+        : undefined,
+    )
 
     if (signUpError) {
       setError(signUpError.message || "Failed to create account")
@@ -154,6 +200,13 @@ function SignUpPage() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
+          {promoInfo && (
+            <div className="mb-2 flex justify-center">
+              <Badge variant="secondary">
+                Includes {promoInfo.credits.toLocaleString()} free credits
+              </Badge>
+            </div>
+          )}
           <CardTitle className="text-2xl">
             {step === "form" ? "Create Account" : "Verify your email"}
           </CardTitle>
@@ -167,6 +220,11 @@ function SignUpPage() {
               </>
             )}
           </CardDescription>
+          {promoError && step === "form" && (
+            <p role="alert" className="mt-2 text-xs text-destructive">
+              {promoError}
+            </p>
+          )}
         </CardHeader>
         <CardContent className="space-y-4">
           {step === "form" ? (
@@ -235,16 +293,62 @@ function SignUpPage() {
                   <Label htmlFor="password">Password</Label>
                   <Input
                     id="password"
+                    name="password"
                     type="password"
+                    autoComplete="new-password"
                     placeholder="••••••••"
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => {
+                      const next = e.target.value
+                      setPassword(next)
+                      if (
+                        error === "Passwords do not match." &&
+                        next === confirmPassword
+                      ) {
+                        setError("")
+                      }
+                    }}
+                    required
+                    minLength={8}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="confirm-password">Confirm Password</Label>
+                  <Input
+                    id="confirm-password"
+                    name="confirm-password"
+                    type="password"
+                    autoComplete="new-password"
+                    placeholder="••••••••"
+                    value={confirmPassword}
+                    onChange={(e) => {
+                      const next = e.target.value
+                      setConfirmPassword(next)
+                      if (
+                        error === "Passwords do not match." &&
+                        password === next
+                      ) {
+                        setError("")
+                      }
+                    }}
+                    aria-invalid={
+                      error === "Passwords do not match." ? true : undefined
+                    }
+                    aria-describedby={error ? "sign-up-form-error" : undefined}
                     required
                     minLength={8}
                   />
                 </div>
 
-                {error && <p className="text-sm text-destructive">{error}</p>}
+                {error && (
+                  <p
+                    id="sign-up-form-error"
+                    role="alert"
+                    className="text-sm text-destructive"
+                  >
+                    {error}
+                  </p>
+                )}
 
                 <Button type="submit" className="w-full" disabled={loading}>
                   {loading && <Spinner />}

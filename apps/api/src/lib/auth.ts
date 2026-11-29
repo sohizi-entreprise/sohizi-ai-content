@@ -6,6 +6,12 @@ import { db } from "@/db"
 import { Resend } from "resend"
 import { prepareAccountDeletion } from "@/features/account/delete-account"
 import { acceptingUsers } from "@/features/launch-gate"
+import {
+  claimPromoLinkForUser,
+  extractPromoCodeFromHeaders,
+  fulfillUserGrantedCredits,
+  validatePromoLinkCode,
+} from "@/features/promo-links"
 
 const resend = new Resend(process.env.RESEND_API_KEY)
 const REPLY_TO = "support@sohizi.com"
@@ -18,13 +24,39 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
-        before: async (user) => {
+        before: async (user, ctx) => {
           if (!(await acceptingUsers())) {
-            throw new APIError("FORBIDDEN", {
-              message: "Sign-up is not open yet. Join the waitlist instead.",
-            })
+            const promoCode = extractPromoCodeFromHeaders(
+              ctx?.headers ?? ctx?.request?.headers,
+            )
+            const validPromo = promoCode
+              ? await validatePromoLinkCode(promoCode)
+              : null
+            if (!validPromo) {
+              throw new APIError("FORBIDDEN", {
+                message: "Sign-up is not open yet. Join the waitlist instead.",
+              })
+            }
           }
           return { data: user }
+        },
+        after: async (user, ctx) => {
+          const promoCode = extractPromoCodeFromHeaders(
+            ctx?.headers ?? ctx?.request?.headers,
+          )
+          if (!promoCode) return
+          try {
+            await claimPromoLinkForUser({
+              userId: user.id,
+              email: user.email,
+              code: promoCode,
+            })
+          } catch (error) {
+            console.error(
+              `[auth] Failed to claim promo link for user ${user.id}:`,
+              error,
+            )
+          }
         },
       },
     },
@@ -48,26 +80,6 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: true,
-    sendResetPassword: async ({ user, url }) => {
-      await resend.emails.send({
-        from: process.env.EMAIL_FROM || "noreply@sohizi.com",
-        replyTo: REPLY_TO,
-        to: user.email,
-        subject: "Reset your password",
-        html: `<p>Click the link below to reset your password:</p><a href="${url}">Reset Password</a>`,
-      })
-    },
-  },
-  emailVerification: {
-    sendVerificationEmail: async ({ user, url }) => {
-      await resend.emails.send({
-        from: process.env.EMAIL_FROM || "noreply@sohizi.com",
-        replyTo: REPLY_TO,
-        to: user.email,
-        subject: "Verify your email address",
-        html: `<p>Click the link below to verify your email:</p><a href="${url}">Verify Email</a>`,
-      })
-    },
   },
   socialProviders: {
     google: {
@@ -79,8 +91,25 @@ export const auth = betterAuth({
     errorURL: process.env.FRONTEND_URL + "/auth-error",
   },
   plugins: [
-    organization(),
+    organization({
+      organizationHooks: {
+        afterCreateOrganization: async ({ organization, user }) => {
+          try {
+            await fulfillUserGrantedCredits({
+              userId: user.id,
+              organizationId: organization.id,
+            })
+          } catch (error) {
+            console.error(
+              `[auth] Failed to fulfill granted credits for org ${organization.id}:`,
+              error,
+            )
+          }
+        },
+      },
+    }),
     emailOTP({
+      overrideDefaultEmailVerification: true,
       sendVerificationOnSignUp: true,
       async sendVerificationOTP({ email, otp, type }) {
         const subjectMap: Record<string, string> = {
