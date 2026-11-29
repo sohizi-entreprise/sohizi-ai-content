@@ -1,6 +1,6 @@
 import { captureAnalyticsEvent } from "@sohizi/analytics/browser"
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Badge } from "@sohizi/ui/badge"
 import { Button } from "@sohizi/ui/button"
 import { Spinner } from "@sohizi/ui/spinner"
@@ -17,6 +17,9 @@ import {
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@sohizi/ui/input-otp"
 import { emailOtp, signIn, signUp } from "@/lib/auth-client"
 import { getPublicEnv } from "@/lib/public-env"
+import { logBrowserSentryWarning } from "@/lib/sentry-client"
+
+export const PENDING_PROMO_STORAGE_KEY = "sohizi_pending_promo_code"
 
 export const Route = createFileRoute("/sign-up")({
   component: SignUpPage,
@@ -49,11 +52,18 @@ function SignUpPage() {
           const data = (await promoRes.json()) as PromoInfo
           setPromoInfo(data)
           setPromoError(null)
+          sessionStorage.setItem(PENDING_PROMO_STORAGE_KEY, data.code)
           setAcceptingUsers(true)
           return
         }
+        sessionStorage.removeItem(PENDING_PROMO_STORAGE_KEY)
         setPromoInfo(null)
         setPromoError("This promo link is invalid or has expired.")
+        logBrowserSentryWarning("Invalid or expired promo link on sign-up", {
+          feature: "promo_links",
+          promo_code: promoCode,
+          status: promoRes.status,
+        })
       }
 
       const response = await fetch("/api/feature-flags/ACCEPT_USERS")
@@ -86,6 +96,15 @@ function SignUpPage() {
   const [step, setStep] = useState<"form" | "otp">("form")
   const [resending, setResending] = useState(false)
   const [resent, setResent] = useState(false)
+  const otpSubmittingRef = useRef(false)
+
+  const promoRequestOptions = promoInfo
+    ? {
+        headers: {
+          "x-promo-code": promoInfo.code,
+        },
+      }
+    : undefined
 
   const handleEmailSignUp = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -104,18 +123,16 @@ function SignUpPage() {
         name,
         email,
         password,
-        type: "user",
       },
-      promoInfo
-        ? {
-            headers: {
-              "x-promo-code": promoInfo.code,
-            },
-          }
-        : undefined,
+      promoRequestOptions,
     )
 
     if (signUpError) {
+      logBrowserSentryWarning("Email sign-up failed", {
+        feature: "auth",
+        error_code: signUpError.code ?? "unknown",
+        has_promo: Boolean(promoInfo),
+      })
       setError(signUpError.message || "Failed to create account")
       setLoading(false)
       return
@@ -125,31 +142,62 @@ function SignUpPage() {
     setLoading(false)
   }
 
-  const handleVerifyOtp = async () => {
-    if (otp.length !== 6) return
+  const handleVerifyOtp = async (codeToVerify = otp) => {
+    if (codeToVerify.length !== 6 || otpSubmittingRef.current) return
+    otpSubmittingRef.current = true
     setError("")
     setLoading(true)
 
-    const { error: verifyError } = await emailOtp.verifyEmail({ email, otp })
-
-    if (verifyError) {
-      setError(verifyError.message || "Invalid code. Please try again.")
-      setLoading(false)
-      return
-    }
-
-    const { error: signInError } = await signIn.email({ email, password })
-
-    if (signInError) {
-      setError(
-        signInError.message || "Verification succeeded but sign-in failed.",
+    try {
+      const { error: verifyError } = await emailOtp.verifyEmail(
+        { email, otp: codeToVerify },
+        promoRequestOptions,
       )
-      setLoading(false)
-      return
-    }
 
-    captureAnalyticsEvent("signup_completed", { method: "email" })
-    navigate({ to: "/" })
+      if (verifyError) {
+        logBrowserSentryWarning("Sign-up OTP verification failed", {
+          feature: "auth",
+          error_code: verifyError.code ?? "unknown",
+          has_promo: Boolean(promoInfo),
+        })
+        setError(verifyError.message || "Invalid code. Please try again.")
+        return
+      }
+
+      const { error: signInError } = await signIn.email(
+        { email, password },
+        promoRequestOptions,
+      )
+
+      if (signInError) {
+        logBrowserSentryWarning("Sign-in after email verification failed", {
+          feature: "auth",
+          error_code: signInError.code ?? "unknown",
+          has_promo: Boolean(promoInfo),
+        })
+        setError(
+          signInError.message ||
+            "Your email is verified, but we couldn't sign you in with that password. If you originally joined with Google, click 'Continue with Google' or reset your password on the Sign In page.",
+        )
+        return
+      }
+
+      if (promoInfo) {
+        await fetch(
+          `/api/promo-links/${encodeURIComponent(promoInfo.code)}/claim`,
+          {
+            method: "POST",
+            credentials: "include",
+          },
+        ).catch(() => undefined)
+      }
+
+      captureAnalyticsEvent("signup_completed", { method: "email" })
+      navigate({ to: "/" })
+    } finally {
+      otpSubmittingRef.current = false
+      setLoading(false)
+    }
   }
 
   const handleResend = async () => {
@@ -163,6 +211,10 @@ function SignUpPage() {
     })
 
     if (resendError) {
+      logBrowserSentryWarning("Resend sign-up verification OTP failed", {
+        feature: "auth",
+        error_code: resendError.code ?? "unknown",
+      })
       setError(resendError.message || "Failed to resend code.")
     } else {
       setResent(true)
@@ -174,11 +226,17 @@ function SignUpPage() {
   const handleGoogleSignUp = async () => {
     captureAnalyticsEvent("signup_started", { method: "google" })
     sessionStorage.setItem("sohizi_google_signup_pending", "1")
-    await signIn.social({
-      provider: "google",
-      callbackURL: window.location.origin + "/",
-      errorCallbackURL: window.location.origin + "/auth-error",
-    })
+    if (promoInfo) {
+      sessionStorage.setItem(PENDING_PROMO_STORAGE_KEY, promoInfo.code)
+    }
+    await signIn.social(
+      {
+        provider: "google",
+        callbackURL: window.location.origin + "/",
+        errorCallbackURL: window.location.origin + "/auth-error",
+      },
+      promoRequestOptions,
+    )
   }
 
   if (!acceptingUsers) {
@@ -271,7 +329,9 @@ function SignUpPage() {
                   <Label htmlFor="name">Name</Label>
                   <Input
                     id="name"
+                    name="name"
                     type="text"
+                    autoComplete="name"
                     placeholder="Your name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
@@ -282,7 +342,10 @@ function SignUpPage() {
                   <Label htmlFor="email">Email</Label>
                   <Input
                     id="email"
+                    name="email"
                     type="email"
+                    autoComplete="username"
+                    spellCheck={false}
                     placeholder="you@example.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -363,7 +426,7 @@ function SignUpPage() {
                   maxLength={6}
                   value={otp}
                   onChange={setOtp}
-                  onComplete={handleVerifyOtp}
+                  onComplete={(code) => void handleVerifyOtp(code)}
                 >
                   <InputOTPGroup>
                     <InputOTPSlot index={0} />
@@ -377,7 +440,12 @@ function SignUpPage() {
               </div>
 
               {error && (
-                <p className="text-sm text-destructive text-center">{error}</p>
+                <p
+                  role="alert"
+                  className="text-sm text-destructive text-center"
+                >
+                  {error}
+                </p>
               )}
 
               {resent && (
@@ -388,7 +456,7 @@ function SignUpPage() {
 
               <Button
                 className="w-full"
-                onClick={handleVerifyOtp}
+                onClick={() => void handleVerifyOtp(otp)}
                 disabled={otp.length !== 6 || loading}
               >
                 {loading && <Spinner />}

@@ -8,7 +8,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core"
 
-export type UserType = "user" | "admin"
+export type UserRole = "user" | "admin"
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -23,7 +23,10 @@ export const user = pgTable("user", {
     .defaultNow()
     .$onUpdate(() => /* @__PURE__ */ new Date())
     .notNull(),
-  type: text("type").default("user").notNull().$type<UserType>(),
+  role: text("role").default("user").notNull().$type<UserRole>(),
+  banned: boolean("banned").default(false),
+  banReason: text("ban_reason"),
+  banExpires: timestamp("ban_expires", { withTimezone: true }),
 })
 
 export const session = pgTable(
@@ -45,6 +48,7 @@ export const session = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     activeOrganizationId: text("active_organization_id"),
+    impersonatedBy: text("impersonated_by"),
   },
   (table) => [index("session_userId_idx").on(table.userId)],
 )

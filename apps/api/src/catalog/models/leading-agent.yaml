@@ -219,7 +219,7 @@ models:
     provider: openai
     description: >
       Lowest-cost OpenAI flagship still in the >=5.4 lead set. Prefer when the task
-      is structured and you want none as the default reasoning effort. Listed at the
+      is structured and you want a lower-cost GPT-5.x flagship. Listed at the
       >272k long-context rate ($2.50 / $15 / $0.25 cached at <=272k tokens).
     contextWindow: 1_050_000
     pricing:
@@ -240,7 +240,7 @@ models:
       - {
           id: parameter_reasoning_effort,
           required: false,
-          defaultValue: none,
+          defaultValue: medium,
           allowedValues: [none, low, medium, high, xhigh],
         }
 
@@ -395,7 +395,7 @@ models:
       - {
           id: parameter_reasoning_effort,
           required: false,
-          defaultValue: high,
+          defaultValue: medium,
           allowedValues: [low, medium, high],
         }
 
@@ -425,7 +425,7 @@ models:
       - {
           id: parameter_reasoning_effort,
           required: false,
-          defaultValue: high,
+          defaultValue: medium,
           allowedValues: [low, medium, high, xhigh, max],
         }
 
@@ -435,7 +435,7 @@ models:
     description: >
       Highest Anthropic lead. Pick for the longest, most careful agent runs when
       quality matters more than latency or cost. Adaptive thinking is always on;
-      default effort is high. Slower than Opus.
+      effort supports low through max. Slower than Opus.
     contextWindow: 1_000_000
     pricing:
       { unit: per_1m_tokens, input: 10.00, output: 50.00, cached_input: 0.25 }
@@ -455,8 +455,8 @@ models:
       - {
           id: parameter_reasoning_effort,
           required: false,
-          defaultValue: high,
-          allowedValues: [high],
+          defaultValue: medium,
+          allowedValues: [low, medium, high, xhigh, max],
         }
 
   - id: anthropic/claude-fable-5
@@ -484,8 +484,8 @@ models:
       - {
           id: parameter_reasoning_effort,
           required: false,
-          defaultValue: high,
-          allowedValues: [high],
+          defaultValue: medium,
+          allowedValues: [low, medium, high, xhigh, max],
         }
 
   - id: anthropic/claude-opus-5-5
@@ -542,7 +542,7 @@ models:
       - {
           id: parameter_reasoning_effort,
           required: false,
-          defaultValue: high,
+          defaultValue: medium,
           allowedValues: [low, medium, high],
         }
 
@@ -571,7 +571,7 @@ models:
       - {
           id: parameter_reasoning_effort,
           required: false,
-          defaultValue: high,
+          defaultValue: medium,
           allowedValues: [low, medium, high],
         }
 
@@ -600,7 +600,7 @@ models:
       - {
           id: parameter_reasoning_effort,
           required: false,
-          defaultValue: high,
+          defaultValue: medium,
           allowedValues: [low, medium, high],
         }
 
@@ -629,7 +629,7 @@ models:
       - {
           id: parameter_reasoning_effort,
           required: false,
-          defaultValue: high,
+          defaultValue: medium,
           allowedValues: [low, medium, high],
         }
 
@@ -659,7 +659,7 @@ models:
       - {
           id: parameter_reasoning_effort,
           required: false,
-          defaultValue: high,
+          defaultValue: medium,
           allowedValues: [low, medium, high],
         }
 
@@ -689,7 +689,7 @@ models:
       - {
           id: parameter_reasoning_effort,
           required: false,
-          defaultValue: high,
+          defaultValue: medium,
           allowedValues: [low, medium, high, xhigh],
         }
 
@@ -719,6 +719,6 @@ models:
       - {
           id: parameter_reasoning_effort,
           required: false,
-          defaultValue: high,
+          defaultValue: medium,
           allowedValues: [low, medium, high, xhigh],
         }

@@ -9,6 +9,7 @@ import {
   reportBrowserError,
   reportServerBoundaryError,
 } from "@/lib/sentry-client"
+import { ImpersonationBanner } from "@/components/layout/impersonation-banner"
 import { RoutePending } from "@/components/layout/route-pending"
 import { OrgSetupModal } from "@/features/account/components/org-setup-modal"
 import { authClient, organization, useSession } from "@/lib/auth-client"
@@ -30,10 +31,11 @@ function RouteComponent() {
   const [showOrgModal, setShowOrgModal] = useState(false)
   const navigate = useNavigate()
   const userId = session?.user.id
+  const isImpersonating = Boolean(session?.session.impersonatedBy)
   const { choice } = useAnalyticsConsent()
 
   useEffect(() => {
-    if (!userId || choice !== "accepted") return
+    if (!userId || choice !== "accepted" || isImpersonating) return
     identifyAnalyticsUser(userId)
     if (sessionStorage.getItem("sohizi_google_signup_pending") === "1") {
       sessionStorage.removeItem("sohizi_google_signup_pending")
@@ -42,7 +44,7 @@ function RouteComponent() {
         captureAnalyticsEvent("signup_completed", { method: "google" })
       }
     }
-  }, [userId, choice, session?.user.createdAt])
+  }, [userId, choice, isImpersonating, session?.user.createdAt])
 
   useEffect(() => {
     if (isPending) return
@@ -82,11 +84,16 @@ function RouteComponent() {
   }
 
   return (
-    <div className="relative h-full">
-      <Outlet />
-      {!orgReady && <RoutePending />}
+    <div className="relative flex h-screen flex-col overflow-hidden">
+      <ImpersonationBanner />
+      <div className="relative min-h-0 flex-1">
+        <Outlet />
+        {!orgReady && <RoutePending />}
+      </div>
       <OrgSetupModal
         open={showOrgModal}
+        showCloseButton={isImpersonating}
+        onOpenChange={isImpersonating ? setShowOrgModal : undefined}
         onCreated={async () => {
           await refetch()
           setShowOrgModal(false)

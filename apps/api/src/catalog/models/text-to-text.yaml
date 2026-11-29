@@ -27,7 +27,7 @@ models:
       - {
           id: parameter_reasoning_effort,
           required: false,
-          defaultValue: none,
+          defaultValue: medium,
           allowedValues: [none, low, medium, high],
         }
 
@@ -219,7 +219,7 @@ models:
       - {
           id: parameter_reasoning_effort,
           required: false,
-          defaultValue: high,
+          defaultValue: medium,
           allowedValues: [low, medium, high],
         }
 
@@ -470,7 +470,7 @@ models:
       - {
           id: parameter_reasoning_effort,
           required: false,
-          defaultValue: high,
+          defaultValue: medium,
           allowedValues: [low, medium, high],
         }
 

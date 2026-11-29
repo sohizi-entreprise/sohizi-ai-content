@@ -1,11 +1,9 @@
-import { resetAnalyticsUser } from "@sohizi/analytics/browser"
 import { useState } from "react"
 import {
   Link,
   Outlet,
   createFileRoute,
   useLocation,
-  useNavigate,
 } from "@tanstack/react-router"
 import { Menu } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@sohizi/ui/avatar"
@@ -22,7 +20,7 @@ import {
   IconSettingsFilled,
 } from "@tabler/icons-react"
 import { getInitials } from "@/features/account/lib"
-import { authClient, useSession } from "@/lib/auth-client"
+import { exitImpersonationOrSignOut, useSession } from "@/lib/auth-client"
 import { cn } from "@/lib/utils"
 
 export const Route = createFileRoute("/_authenticated/_sidebar")({
@@ -48,7 +46,7 @@ function RouteComponent() {
   const pathname = useLocation({ select: (location) => location.pathname })
 
   return (
-    <div className="h-screen bg-background text-foreground md:flex font-geist">
+    <div className="h-full bg-background text-foreground md:flex font-geist">
       <aside className="hidden w-60 shrink-0 flex-col px-4 py-4 md:flex">
         <Link
           to="/"
@@ -137,14 +135,13 @@ function RouteComponent() {
 }
 
 function useSignOut() {
-  const navigate = useNavigate()
+  const { data: session } = useSession()
   const [signingOut, setSigningOut] = useState(false)
+  const isImpersonating = Boolean(session?.session.impersonatedBy)
 
   const signOut = async () => {
     setSigningOut(true)
-    await authClient.signOut()
-    resetAnalyticsUser()
-    navigate({ to: "/sign-in" })
+    await exitImpersonationOrSignOut(isImpersonating)
   }
 
   return { signingOut, signOut }

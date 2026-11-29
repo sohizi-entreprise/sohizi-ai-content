@@ -1,11 +1,12 @@
 import { db } from "@/db"
 import {
+  member,
   promoLinks,
   userAndGrantedCredits,
   type PromoLink,
   type UserAndGrantedCredit,
 } from "@/db/schema"
-import { and, desc, eq, gt, isNull, lt, or, sql } from "drizzle-orm"
+import { and, asc, desc, eq, gt, isNull, lt, or, sql } from "drizzle-orm"
 
 class DuplicatePromoClaimRollback extends Error {
   constructor() {
@@ -195,4 +196,54 @@ export const revertGrantedCreditClaim = async (id: string): Promise<void> => {
       organizationId: null,
     })
     .where(eq(userAndGrantedCredits.id, id))
+}
+
+export const getUserClaimForPromoLink = async (input: {
+  userId: string
+  email: string
+  promoLinkId: string
+}): Promise<UserAndGrantedCredit | null> => {
+  const normalizedEmail = input.email.trim().toLowerCase()
+  const [row] = await db
+    .select()
+    .from(userAndGrantedCredits)
+    .where(
+      and(
+        eq(userAndGrantedCredits.promoLinkId, input.promoLinkId),
+        or(
+          eq(userAndGrantedCredits.userId, input.userId),
+          eq(userAndGrantedCredits.email, normalizedEmail),
+        ),
+      ),
+    )
+    .limit(1)
+  return row ?? null
+}
+
+export const resolveUserTargetOrganizationId = async (
+  userId: string,
+  preferredOrganizationId?: string | null,
+): Promise<string | null> => {
+  if (preferredOrganizationId) {
+    const [preferred] = await db
+      .select({ organizationId: member.organizationId })
+      .from(member)
+      .where(
+        and(
+          eq(member.userId, userId),
+          eq(member.organizationId, preferredOrganizationId),
+        ),
+      )
+      .limit(1)
+    if (preferred) return preferred.organizationId
+  }
+
+  const [firstMembership] = await db
+    .select({ organizationId: member.organizationId })
+    .from(member)
+    .where(eq(member.userId, userId))
+    .orderBy(asc(member.createdAt))
+    .limit(1)
+
+  return firstMembership?.organizationId ?? null
 }

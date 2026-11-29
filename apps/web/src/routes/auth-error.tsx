@@ -1,4 +1,5 @@
 import { Link, createFileRoute, useSearch } from "@tanstack/react-router"
+import { useEffect } from "react"
 import { Button } from "@sohizi/ui/button"
 import {
   Card,
@@ -8,6 +9,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@sohizi/ui/card"
+import { logBrowserSentryWarning } from "@/lib/sentry-client"
 
 const ERROR_MESSAGES: Record<
   string,
@@ -65,6 +67,13 @@ export const Route = createFileRoute("/auth-error")({
 function AuthErrorPage() {
   const { error } = useSearch({ from: "/auth-error" })
   const errorInfo = ERROR_MESSAGES[error] || DEFAULT_ERROR
+
+  useEffect(() => {
+    logBrowserSentryWarning("User redirected to /auth-error", {
+      feature: "auth",
+      error_code: error,
+    })
+  }, [error])
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">

@@ -132,12 +132,13 @@ export default function ChatSelectModel({ projectId }: { projectId: string }) {
   const grouped = useMemo(() => {
     const map = new Map<string, Array<LlmModel>>()
     for (const m of models) {
+      if (m.id === model?.id) continue
       const list = map.get(m.provider) ?? []
       list.push(m)
       map.set(m.provider, list)
     }
     return map
-  }, [models])
+  }, [models, model?.id])
 
   const selectedReasoning = resolveReasoningEffort(
     model,
@@ -152,6 +153,33 @@ export default function ChatSelectModel({ projectId }: { projectId: string }) {
     writeSelectedModelId(mod.id)
     setModel(mod)
     setOpen(false)
+  }
+
+  const renderModelItem = (mod: LlmModel) => {
+    const effort = resolveReasoningEffort(mod, reasoningEffortByModelId)
+    return (
+      <ModelSelectorItem
+        key={mod.id}
+        value={mod.name}
+        onSelect={() => onSelect(mod)}
+        className="flex items-center gap-2"
+      >
+        <ModelSelectorLogo provider={mod.provider} className="size-4" />
+        <ModelSelectorName>{mod.name}</ModelSelectorName>
+        <div className="ml-auto flex items-center gap-1">
+          {mod.reasoningEffort ? (
+            <ReasoningEffortSelect
+              reasoningEffort={mod.reasoningEffort}
+              value={effort}
+              onChange={(value) => setChatReasoningEffort(mod.id, value)}
+            />
+          ) : null}
+          {mod.id === model?.id ? (
+            <Check className="size-4 shrink-0 text-primary" />
+          ) : null}
+        </div>
+      </ModelSelectorItem>
+    )
   }
 
   if (isLoading) {
@@ -187,42 +215,14 @@ export default function ChatSelectModel({ projectId }: { projectId: string }) {
         <ModelSelectorInput placeholder="Search models..." />
         <ModelSelectorList>
           <ModelSelectorEmpty>No models found.</ModelSelectorEmpty>
+          {model ? (
+            <ModelSelectorGroup heading="Selected">
+              {renderModelItem(model)}
+            </ModelSelectorGroup>
+          ) : null}
           {[...grouped.entries()].map(([provider, providerModels]) => (
             <ModelSelectorGroup key={provider} heading={provider}>
-              {providerModels.map((mod) => {
-                const effort = resolveReasoningEffort(
-                  mod,
-                  reasoningEffortByModelId,
-                )
-                return (
-                  <ModelSelectorItem
-                    key={mod.id}
-                    value={mod.name}
-                    onSelect={() => onSelect(mod)}
-                    className="flex items-center gap-2"
-                  >
-                    <ModelSelectorLogo
-                      provider={mod.provider}
-                      className="size-4"
-                    />
-                    <ModelSelectorName>{mod.name}</ModelSelectorName>
-                    <div className="ml-auto flex items-center gap-1">
-                      {mod.reasoningEffort ? (
-                        <ReasoningEffortSelect
-                          reasoningEffort={mod.reasoningEffort}
-                          value={effort}
-                          onChange={(value) =>
-                            setChatReasoningEffort(mod.id, value)
-                          }
-                        />
-                      ) : null}
-                      {mod.id === model?.id ? (
-                        <Check className="size-4 shrink-0 text-primary" />
-                      ) : null}
-                    </div>
-                  </ModelSelectorItem>
-                )
-              })}
+              {providerModels.map((mod) => renderModelItem(mod))}
             </ModelSelectorGroup>
           ))}
         </ModelSelectorList>
