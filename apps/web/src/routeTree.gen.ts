@@ -20,6 +20,7 @@ import { Route as AdminCommandsRouteImport } from './routes/admin/commands'
 import { Route as AdminContentCategoriesRouteImport } from './routes/admin/content-categories'
 import { Route as AdminModelsRouteImport } from './routes/admin/models'
 import { Route as AdminParametersRouteImport } from './routes/admin/parameters'
+import { Route as AdminPromoLinksRouteImport } from './routes/admin/promo-links'
 import { Route as AdminSkillsRouteImport } from './routes/admin/skills'
 import { Route as AdminVendorsRouteImport } from './routes/admin/vendors'
 import { Route as AuthenticatedSidebarIndexRouteImport } from './routes/_authenticated/_sidebar/index'
@@ -95,6 +96,11 @@ const AdminModelsRoute = AdminModelsRouteImport.update({
 const AdminParametersRoute = AdminParametersRouteImport.update({
   id: '/parameters',
   path: '/parameters',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminPromoLinksRoute = AdminPromoLinksRouteImport.update({
+  id: '/promo-links',
+  path: '/promo-links',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminSkillsRoute = AdminSkillsRouteImport.update({
@@ -238,6 +244,7 @@ export interface FileRoutesByFullPath {
   '/admin/content-categories': typeof AdminContentCategoriesRoute
   '/admin/models': typeof AdminModelsRouteWithChildren
   '/admin/parameters': typeof AdminParametersRouteWithChildren
+  '/admin/promo-links': typeof AdminPromoLinksRoute
   '/admin/skills': typeof AdminSkillsRoute
   '/admin/vendors': typeof AdminVendorsRoute
   '/admin/': typeof AdminIndexRoute
@@ -269,6 +276,7 @@ export interface FileRoutesByTo {
   '/sign-up': typeof SignUpRoute
   '/admin/commands': typeof AdminCommandsRoute
   '/admin/content-categories': typeof AdminContentCategoriesRoute
+  '/admin/promo-links': typeof AdminPromoLinksRoute
   '/admin/skills': typeof AdminSkillsRoute
   '/admin/vendors': typeof AdminVendorsRoute
   '/admin': typeof AdminIndexRoute
@@ -304,6 +312,7 @@ export interface FileRoutesById {
   '/admin/content-categories': typeof AdminContentCategoriesRoute
   '/admin/models': typeof AdminModelsRouteWithChildren
   '/admin/parameters': typeof AdminParametersRouteWithChildren
+  '/admin/promo-links': typeof AdminPromoLinksRoute
   '/admin/skills': typeof AdminSkillsRoute
   '/admin/vendors': typeof AdminVendorsRoute
   '/admin/': typeof AdminIndexRoute
@@ -341,6 +350,7 @@ export interface FileRouteTypes {
     | '/admin/content-categories'
     | '/admin/models'
     | '/admin/parameters'
+    | '/admin/promo-links'
     | '/admin/skills'
     | '/admin/vendors'
     | '/admin/'
@@ -372,6 +382,7 @@ export interface FileRouteTypes {
     | '/sign-up'
     | '/admin/commands'
     | '/admin/content-categories'
+    | '/admin/promo-links'
     | '/admin/skills'
     | '/admin/vendors'
     | '/admin'
@@ -406,6 +417,7 @@ export interface FileRouteTypes {
     | '/admin/content-categories'
     | '/admin/models'
     | '/admin/parameters'
+    | '/admin/promo-links'
     | '/admin/skills'
     | '/admin/vendors'
     | '/admin/'
@@ -517,6 +529,13 @@ declare module '@tanstack/react-router' {
       path: '/parameters'
       fullPath: '/admin/parameters'
       preLoaderRoute: typeof AdminParametersRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/promo-links': {
+      id: '/admin/promo-links'
+      path: '/promo-links'
+      fullPath: '/admin/promo-links'
+      preLoaderRoute: typeof AdminPromoLinksRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/skills': {
@@ -801,6 +820,7 @@ interface AdminRouteChildren {
   AdminContentCategoriesRoute: typeof AdminContentCategoriesRoute
   AdminModelsRoute: typeof AdminModelsRouteWithChildren
   AdminParametersRoute: typeof AdminParametersRouteWithChildren
+  AdminPromoLinksRoute: typeof AdminPromoLinksRoute
   AdminSkillsRoute: typeof AdminSkillsRoute
   AdminVendorsRoute: typeof AdminVendorsRoute
   AdminIndexRoute: typeof AdminIndexRoute
@@ -814,6 +834,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminContentCategoriesRoute: AdminContentCategoriesRoute,
   AdminModelsRoute: AdminModelsRouteWithChildren,
   AdminParametersRoute: AdminParametersRouteWithChildren,
+  AdminPromoLinksRoute: AdminPromoLinksRoute,
   AdminSkillsRoute: AdminSkillsRoute,
   AdminVendorsRoute: AdminVendorsRoute,
   AdminIndexRoute: AdminIndexRoute,

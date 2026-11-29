@@ -8,6 +8,7 @@ import type {
   AdminParameter,
   AdminParameterDetail,
   AdminParameterOption,
+  AdminPromoLink,
   AdminSkill,
   AdminVendor,
   CatalogModel,
@@ -20,6 +21,7 @@ import type {
   CreateModelVendorBindingInput,
   CreateParameterInput,
   CreateParameterOptionInput,
+  CreatePromoLinkInput,
   CreateVendorInput,
   ModelParameterBinding,
   ReplaceModelParameterBinding,
@@ -29,6 +31,7 @@ import type {
   UpdateModelVendorBindingInput,
   UpdateParameterInput,
   UpdateParameterOptionInput,
+  UpdatePromoLinkInput,
   UpdateSkillInput,
   UpdateVendorInput,
   UpsertVendorOptionMapInput,
@@ -377,6 +380,33 @@ export const updateAdminSkill = async (
 
 export const deleteAdminSkill = async (id: string): Promise<{ ok: true }> => {
   const response = await api.delete(`/admin/skills/${id}`)
+  return response.data
+}
+
+export const listAdminPromoLinks = async (): Promise<Array<AdminPromoLink>> => {
+  const response = await api.get("/admin/promo-links")
+  return response.data
+}
+
+export const createAdminPromoLink = async (
+  input: CreatePromoLinkInput,
+): Promise<AdminPromoLink> => {
+  const response = await api.post("/admin/promo-links", input)
+  return response.data
+}
+
+export const updateAdminPromoLink = async (
+  id: string,
+  input: UpdatePromoLinkInput,
+): Promise<AdminPromoLink> => {
+  const response = await api.patch(`/admin/promo-links/${id}`, input)
+  return response.data
+}
+
+export const deleteAdminPromoLink = async (
+  id: string,
+): Promise<{ ok: true }> => {
+  const response = await api.delete(`/admin/promo-links/${id}`)
   return response.data
 }
 

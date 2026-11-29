@@ -11,6 +11,11 @@ import * as modelsRepo from "../models/repo"
 import * as commandRepo from "../command/repo"
 import * as contentCategoriesRepo from "../content-categories/repo"
 import * as skillsRepo from "../skills/repo"
+import * as promoLinksService from "../promo-links/service"
+import type {
+  CreatePromoLinkInput,
+  UpdatePromoLinkInput,
+} from "../promo-links/schema"
 import type {
   createCategorySchema,
   createModelSchema,
@@ -782,6 +787,23 @@ export const replaceSkillCategories = async (
   await skillsRepo.replaceSkillCategories(id, input.categoryIds)
   return getSkill(id)
 }
+
+// ======================== Promo Links ========================
+
+export const listPromoLinks = async () => promoLinksService.listPromoLinks()
+
+export const createPromoLink = async (
+  input: CreatePromoLinkInput,
+  createdByUserId?: string | null,
+) => promoLinksService.createPromoLink(input, createdByUserId)
+
+export const updatePromoLink = async (
+  id: string,
+  input: UpdatePromoLinkInput,
+) => promoLinksService.updatePromoLink(id, input)
+
+export const deletePromoLink = async (id: string) =>
+  promoLinksService.deletePromoLink(id)
 
 // ======================== Database Performance Stats ========================
 

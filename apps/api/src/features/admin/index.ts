@@ -29,6 +29,10 @@ import {
   replaceSkillCategoriesSchema,
   updateSkillSchema,
 } from "../skills/schema"
+import {
+  createPromoLinkSchema,
+  updatePromoLinkSchema,
+} from "../promo-links/schema"
 
 export const adminRoutes = new Elysia({ prefix: "/admin" })
   .use(adminMiddleware)
@@ -318,6 +322,29 @@ export const adminRoutes = new Elysia({ prefix: "/admin" })
     {
       params: z.object({ id: z.uuid() }),
       body: replaceSkillCategoriesSchema,
+    },
+  )
+  .get("/promo-links", () => adminService.listPromoLinks())
+  .post(
+    "/promo-links",
+    ({ body, user }) => adminService.createPromoLink(body, user.id),
+    {
+      body: createPromoLinkSchema,
+    },
+  )
+  .patch(
+    "/promo-links/:id",
+    ({ params, body }) => adminService.updatePromoLink(params.id, body),
+    {
+      params: z.object({ id: z.uuid() }),
+      body: updatePromoLinkSchema,
+    },
+  )
+  .delete(
+    "/promo-links/:id",
+    ({ params }) => adminService.deletePromoLink(params.id),
+    {
+      params: z.object({ id: z.uuid() }),
     },
   )
   .get(
