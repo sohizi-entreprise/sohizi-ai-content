@@ -55,7 +55,7 @@ import {
   type ToolCallExecutionInput,
 } from "./loop-detector"
 
-const DEFAULT_OUTPUT_TOKEN_ESTIMATE = 4096
+const DEFAULT_OUTPUT_TOKEN_ESTIMATE = 1536
 
 export type AgentChunk = {
   name: string
@@ -242,7 +242,7 @@ export class Agent {
 
     const billableInput: BillableLlmInput = {
       messages: stateMessages,
-      estimatedInputTokens: estimateInputTokens(stateMessages, 1.15),
+      estimatedInputTokens: estimateInputTokens(stateMessages, 1.05),
       estimatedOutputTokens: DEFAULT_OUTPUT_TOKEN_ESTIMATE,
       ...(disableTools ? { disableTools: true } : {}),
     }

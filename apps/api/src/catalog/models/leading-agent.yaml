@@ -1,5 +1,5 @@
 # Frontier models for the primary conversational agent. Prices are official
-# USD per 1M tokens (using the highest context-tier / standard rate where tiered).
+# standard short-context USD per 1M tokens.
 models:
   - id: openai/gpt-6.1-sol
     name: GPT-6.1 Sol
@@ -7,11 +7,11 @@ models:
     description: >
       Newest OpenAI Sol-tier lead for coding, tool use, and long-horizon agent
       workflows. Does not support reasoning_effort none or minimal; start at low
-      (defaults to medium). Listed at the >272k long-context rate ($2 / $10 /
-      $0.10 cached at <=272k tokens).
+      (defaults to medium). Listed at the standard <=272k rate ($2 / $10 /
+      $0.10 cached; >272k tokens bills at $4 / $15 / $0.20 cached).
     contextWindow: 1_050_000
     pricing:
-      { unit: per_1m_tokens, input: 4.00, output: 15.00, cached_input: 0.20 }
+      { unit: per_1m_tokens, input: 2.00, output: 10.00, cached_input: 0.10 }
     categories: [leading-agent]
     parameters:
       - {
@@ -38,11 +38,11 @@ models:
     description: >
       Pick as the lead agent for the hardest end-to-end work: long-running tool use,
       research, coding, and document creation. Highest OpenAI capability and cost.
-      Does not support reasoning_effort none; start at low. Listed at the >272k
-      long-context rate ($10 / $50 / $1.00 cached at <=272k tokens).
+      Does not support reasoning_effort none; start at low. Listed at the standard
+      <=272k rate ($10 / $50 / $1.00 cached; >272k tokens bills at $20 / $75 / $2.00 cached).
     contextWindow: 1_050_000
     pricing:
-      { unit: per_1m_tokens, input: 20.00, output: 75.00, cached_input: 2.00 }
+      { unit: per_1m_tokens, input: 10.00, output: 50.00, cached_input: 1.00 }
     categories: [leading-agent]
     parameters:
       - {
@@ -69,11 +69,11 @@ models:
     description: >
       Default OpenAI lead when Astra is more than the task needs and reasoning_effort
       none is needed. Near-Astra quality for complex professional work at a lower
-      token price. Listed at the >272k long-context rate ($2 / $10 / $0.20 cached
-      at <=272k tokens).
+      token price. Listed at the standard <=272k rate ($2 / $10 / $0.20 cached;
+      >272k tokens bills at $4 / $15 / $0.40 cached).
     contextWindow: 1_050_000
     pricing:
-      { unit: per_1m_tokens, input: 4.00, output: 15.00, cached_input: 0.40 }
+      { unit: per_1m_tokens, input: 2.00, output: 10.00, cached_input: 0.20 }
     categories: [leading-agent]
     parameters:
       - {
@@ -99,11 +99,11 @@ models:
     provider: openai
     description: >
       Previous OpenAI flagship. Use when a pinned GPT-5.6 behavior is required or
-      when comparing against GPT-6 Sol. Listed at the >272k long-context rate
-      ($4 / $20 / $0.40 cached at <=272k tokens).
+      when comparing against GPT-6 Sol. Listed at the standard <=272k rate
+      ($4 / $20 / $0.40 cached; >272k tokens bills at $8 / $30 / $0.80 cached).
     contextWindow: 1_050_000
     pricing:
-      { unit: per_1m_tokens, input: 8.00, output: 30.00, cached_input: 0.80 }
+      { unit: per_1m_tokens, input: 4.00, output: 20.00, cached_input: 0.40 }
     categories: [leading-agent]
     parameters:
       - {
@@ -130,10 +130,11 @@ models:
     description: >
       Balanced GPT-5.6 model positioned between Sol and Luna for everyday coding,
       reasoning, and agentic workflows. Supports reasoning_effort none through max.
-      Listed at the >272k long-context rate ($2 / $12 / $0.20 cached at <=272k tokens).
+      Listed at the standard <=272k rate ($2 / $12 / $0.20 cached; >272k tokens
+      bills at $4 / $18 / $0.40 cached).
     contextWindow: 1_050_000
     pricing:
-      { unit: per_1m_tokens, input: 4.00, output: 18.00, cached_input: 0.40 }
+      { unit: per_1m_tokens, input: 2.00, output: 12.00, cached_input: 0.20 }
     categories: [leading-agent]
     parameters:
       - {
@@ -160,10 +161,11 @@ models:
     description: >
       Fast, cost-sensitive GPT-5.6 model for high-volume agentic loops and
       lightweight reasoning. Supports reasoning_effort none through max. Listed at
-      the >272k long-context rate ($0.20 / $1.20 / $0.02 cached at <=272k tokens).
+      the standard <=272k rate ($0.20 / $1.20 / $0.02 cached; >272k tokens bills
+      at $0.40 / $1.80 / $0.04 cached).
     contextWindow: 1_050_000
     pricing:
-      { unit: per_1m_tokens, input: 0.40, output: 1.80, cached_input: 0.04 }
+      { unit: per_1m_tokens, input: 0.20, output: 1.20, cached_input: 0.02 }
     categories: [leading-agent]
     parameters:
       - {
@@ -189,11 +191,11 @@ models:
     provider: openai
     description: >
       Strong OpenAI lead for complex professional work when GPT-6 is unnecessary.
-      Default reasoning_effort is medium. Listed at the >272k long-context rate
-      ($5 / $30 / $0.50 cached at <=272k tokens).
+      Default reasoning_effort is medium. Listed at the standard <=272k rate
+      ($5 / $30 / $0.50 cached; >272k tokens bills at $10 / $45 / $1.00 cached).
     contextWindow: 1_050_000
     pricing:
-      { unit: per_1m_tokens, input: 10.00, output: 45.00, cached_input: 1.00 }
+      { unit: per_1m_tokens, input: 5.00, output: 30.00, cached_input: 0.50 }
     categories: [leading-agent]
     parameters:
       - {
@@ -220,10 +222,11 @@ models:
     description: >
       Lowest-cost OpenAI flagship still in the >=5.4 lead set. Prefer when the task
       is structured and you want a lower-cost GPT-5.x flagship. Listed at the
-      >272k long-context rate ($2.50 / $15 / $0.25 cached at <=272k tokens).
+      standard <=272k rate ($2.50 / $15 / $0.25 cached; >272k tokens bills at
+      $5.00 / $22.50 / $0.50 cached).
     contextWindow: 1_050_000
     pricing:
-      { unit: per_1m_tokens, input: 5.00, output: 22.50, cached_input: 0.50 }
+      { unit: per_1m_tokens, input: 2.50, output: 15.00, cached_input: 0.25 }
     categories: [leading-agent]
     parameters:
       - {
@@ -374,11 +377,11 @@ models:
     description: >
       Google pro-family lead. Prefer when the session is heavily multimodal
       (images, video, YouTube URLs) or needs a 1M-token workspace. Listed at the
-      >200k long-context rate ($2 / $12 / $0.20 cached at <=200k tokens). Not a
-      Flash model.
+      standard <=200k rate ($2 / $12 / $0.20 cached; >200k tokens bills at $4 /
+      $18 / $0.40 cached). Not a Flash model.
     contextWindow: 1_048_576
     pricing:
-      { unit: per_1m_tokens, input: 4.00, output: 18.00, cached_input: 0.40 }
+      { unit: per_1m_tokens, input: 2.00, output: 12.00, cached_input: 0.20 }
     categories: [leading-agent]
     parameters:
       - {
@@ -668,11 +671,11 @@ models:
     provider: xai
     description: >
       xAI's newest flagship for coding, agentic tool use, and knowledge work with
-      stronger self-verification and long-horizon execution. Listed at the >=200k
-      long-context rate ($2 / $6 / $0.50 cached below 200k tokens).
+      stronger self-verification and long-horizon execution. Listed at the standard
+      <200k rate ($2 / $6 / $0.50 cached; >=200k tokens bills at $4 / $12 / $1.00 cached).
     contextWindow: 500_000
     pricing:
-      { unit: per_1m_tokens, input: 4.00, output: 12.00, cached_input: 1.00 }
+      { unit: per_1m_tokens, input: 2.00, output: 6.00, cached_input: 0.50 }
     categories: [leading-agent]
     parameters:
       - {
@@ -698,11 +701,11 @@ models:
     provider: xai
     description: >
       xAI lead for coding, agentic tool use, and knowledge work. Prefer when the
-      session benefits from Grok's search/tool stack. Listed at the >=200k
-      long-context rate ($2 / $6 / $0.50 cached below 200k tokens).
+      session benefits from Grok's search/tool stack. Listed at the standard
+      <200k rate ($2 / $6 / $0.50 cached; >=200k tokens bills at $4 / $12 / $1.00 cached).
     contextWindow: 500_000
     pricing:
-      { unit: per_1m_tokens, input: 4.00, output: 12.00, cached_input: 1.00 }
+      { unit: per_1m_tokens, input: 2.00, output: 6.00, cached_input: 0.50 }
     categories: [leading-agent]
     parameters:
       - {

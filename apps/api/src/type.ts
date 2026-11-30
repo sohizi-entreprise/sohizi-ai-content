@@ -96,6 +96,7 @@ export type TextTokenUsage = {
   inputTokens: number
   outputTokens: number
   cachedInputTokens?: number
+  cacheWriteInputTokens?: number
 }
 
 export type CursorPaginationOptions = {
@@ -124,6 +125,7 @@ export type TokenUsage = {
   output: number
   reasoning: number
   cached: number
+  cacheWrite?: number
   total: number
   modelId: string
   cost: number

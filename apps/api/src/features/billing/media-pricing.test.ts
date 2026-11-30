@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test"
 import {
   calculateMediaProviderCost,
+  calculateTextCredits,
+  calculateTextProviderCost,
   resolveMediaPricingParams,
 } from "./credits"
 import type { ModelBasePricing } from "@/type"
@@ -85,5 +87,45 @@ describe("calculateMediaProviderCost", () => {
         pricing: { unit: "per_1m_tokens", input: 1, output: 2 },
       }),
     ).toThrow("Unsupported pricing unit for media billing")
+  })
+})
+
+describe("calculateTextProviderCost & calculateTextCredits", () => {
+  const sonnetPricing: Extract<ModelBasePricing, { unit: "per_1m_tokens" }> = {
+    unit: "per_1m_tokens",
+    input: 2.0,
+    output: 10.0,
+    cached_input: 0.1,
+  }
+
+  test("bills cachedInputTokens at cached_input rate and cacheWriteInputTokens at 1.25x input rate", () => {
+    const cost = calculateTextProviderCost(sonnetPricing, {
+      inputTokens: 100_000,
+      cachedInputTokens: 80_000,
+      cacheWriteInputTokens: 10_000,
+      outputTokens: 2_000,
+    })
+    // uncached = 10k * $2/1M = $0.02
+    // cached read = 80k * $0.10/1M = $0.008
+    // cache write = 10k * ($2 * 1.25)/1M = $0.025
+    // output = 2k * $10/1M = $0.02
+    // total = $0.073
+    expect(cost).toBeCloseTo(0.073, 6)
+  })
+
+  test("dramatically reduces credits when prompt cache hits occur", () => {
+    const model = { name: "Claude Sonnet 5.5", pricing: sonnetPricing }
+    const uncachedCredits = calculateTextCredits(model, {
+      inputTokens: 100_000,
+      cachedInputTokens: 0,
+      outputTokens: 2_000,
+    })
+    const cachedCredits = calculateTextCredits(model, {
+      inputTokens: 100_000,
+      cachedInputTokens: 90_000,
+      outputTokens: 2_000,
+    })
+
+    expect(cachedCredits).toBeLessThan(uncachedCredits / 3)
   })
 })
