@@ -116,12 +116,19 @@ export const calculateTextProviderCost = (
   }
 
   const cachedInputTokens = usage.cachedInputTokens ?? 0
-  const uncachedInputTokens = Math.max(usage.inputTokens - cachedInputTokens, 0)
+  const cacheWriteInputTokens = usage.cacheWriteInputTokens ?? 0
+  const uncachedInputTokens = Math.max(
+    usage.inputTokens - cachedInputTokens - cacheWriteInputTokens,
+    0,
+  )
   const cachedInputRate = effective.cached_input ?? effective.input
+  const cacheWriteInputRate =
+    effective.cached_input != null ? effective.input * 1.25 : effective.input
 
   return (
     (uncachedInputTokens / TOKENS_PER_PRICING_UNIT) * effective.input +
     (cachedInputTokens / TOKENS_PER_PRICING_UNIT) * cachedInputRate +
+    (cacheWriteInputTokens / TOKENS_PER_PRICING_UNIT) * cacheWriteInputRate +
     (usage.outputTokens / TOKENS_PER_PRICING_UNIT) * effective.output
   )
 }

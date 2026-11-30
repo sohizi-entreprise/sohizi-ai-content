@@ -51,7 +51,7 @@ type BilledLlmStream = ReturnType<
   typeof withBillingStream<BillableLlmInput, LlmChunk>
 >
 
-const DEFAULT_THRESHOLD = 0.8
+const DEFAULT_THRESHOLD = 0.7
 const DEFAULT_PRUNE_MAX_LENGTH = 200
 const DEFAULT_SUMMARY_OUTPUT_TOKENS = 2048
 

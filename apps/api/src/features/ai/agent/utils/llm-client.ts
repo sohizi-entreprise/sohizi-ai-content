@@ -323,13 +323,13 @@ export class LlmClient {
   }
 
   private getTokenUsage(usage: LanguageModelUsage, cost = 0): TokenUsage {
+    const cacheWrite = usage.inputTokenDetails.cacheWriteTokens || 0
     return {
       input: usage.inputTokens || 0,
       output: usage.outputTokens || 0,
       reasoning: usage.outputTokenDetails.reasoningTokens || 0,
-      cached:
-        (usage.inputTokenDetails.cacheReadTokens || 0) +
-        (usage.inputTokenDetails.cacheWriteTokens || 0),
+      cached: usage.inputTokenDetails.cacheReadTokens || 0,
+      ...(cacheWrite > 0 ? { cacheWrite } : {}),
       total: usage.totalTokens || 0,
       modelId: this.model,
       cost,
@@ -424,6 +424,7 @@ export function createBillableLlmClient(
       inputTokens: usage.input,
       outputTokens: usage.output,
       cachedInputTokens: usage.cached,
+      cacheWriteInputTokens: usage.cacheWrite,
     })
     return BigInt(actualCredits)
   }

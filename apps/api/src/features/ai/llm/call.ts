@@ -104,38 +104,68 @@ export function streamWithModel(
   }
 }
 
+function parseCostValue(value: unknown): number | null {
+  if (typeof value === "number") {
+    return Number.isFinite(value) && value >= 0 ? value : null
+  }
+  if (typeof value !== "string" || value.trim() === "") return null
+  const parsed = Number(value)
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null
+}
+
+function firstPositiveCost(values: unknown[]): number {
+  for (const value of values) {
+    const parsed = parseCostValue(value)
+    if (parsed != null && parsed > 0) return parsed
+  }
+  return 0
+}
+
 export function openRouterCost(metadata: ProviderMetadata | undefined): number {
-  const usage = metadata?.openrouter?.usage as { cost?: number } | undefined
-  return typeof usage?.cost === "number" ? usage.cost : 0
+  const openrouter = metadata?.openrouter
+  if (!openrouter || typeof openrouter !== "object") return 0
+  const record = openrouter as Record<string, unknown>
+  const usage =
+    record.usage && typeof record.usage === "object"
+      ? (record.usage as Record<string, unknown>)
+      : undefined
+  return firstPositiveCost([
+    usage?.cost,
+    usage?.totalCost,
+    record.cost,
+    record.totalCost,
+  ])
 }
 
 export function gatewayCost(metadata: ProviderMetadata | undefined): number {
   const gateway = metadata?.gateway
   if (!gateway || typeof gateway !== "object") return 0
   const record = gateway as Record<string, unknown>
-  for (const key of ["cost", "totalCost", "marketCost"]) {
-    if (typeof record[key] === "number") return record[key]
-  }
-  const usage = record.usage
-  if (
-    usage &&
-    typeof usage === "object" &&
-    typeof (usage as { cost?: unknown }).cost === "number"
-  ) {
-    return (usage as { cost: number }).cost
-  }
-  return 0
+  const usage =
+    record.usage && typeof record.usage === "object"
+      ? (record.usage as Record<string, unknown>)
+      : undefined
+  return firstPositiveCost([
+    record.cost,
+    record.totalCost,
+    record.marketCost,
+    usage?.cost,
+    usage?.totalCost,
+    usage?.marketCost,
+  ])
 }
 
 export function openRouterProviderOptions(
   input: LlmCallInput,
 ): ProviderOptions {
+  const isAnthropic = input.apiName.startsWith("anthropic/")
   return {
     openrouter: {
       reasoning: {
         effort: input.reasoningEffort,
         exclude: false,
       },
+      ...(isAnthropic ? { cacheControl: { type: "ephemeral" as const } } : {}),
     },
   }
 }
@@ -159,17 +189,20 @@ export function gatewayCallExtras(input: LlmCallInput): {
   if (input.reasoningEffort === "max") openai.reasoningEffort = "max"
   if (input.reasoningSummary) openai.reasoningSummary = input.reasoningSummary
 
-  const providerOptions: ProviderOptions = {}
-  if (Object.keys(openai).length > 0) providerOptions.openai = openai
-  if (input.gatewayModels && input.gatewayModels.length > 0) {
-    providerOptions.gateway = { models: input.gatewayModels }
+  const providerOptions: ProviderOptions = {
+    gateway: {
+      caching: "auto",
+      ...(input.gatewayModels && input.gatewayModels.length > 0
+        ? { models: input.gatewayModels }
+        : {}),
+    },
   }
+  if (Object.keys(openai).length > 0) providerOptions.openai = openai
 
   return {
     reasoning: input.reasoningEffort
       ? gatewayReasoningByEffort[input.reasoningEffort]
       : undefined,
-    providerOptions:
-      Object.keys(providerOptions).length > 0 ? providerOptions : undefined,
+    providerOptions,
   }
 }

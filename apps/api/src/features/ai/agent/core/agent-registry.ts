@@ -72,8 +72,8 @@ registerAgent({
     maxOutputTokens: 30000,
   },
   modelId: "", // This will be overridden by the model passed to the agent
-  contextThreshold: 0.75,
-  summaryModelId: "google/gemini-2.5-flash-lite",
+  contextThreshold: 0.7,
+  summaryModelId: modelsTracker.summarizer,
   subAgents: ["explorer"],
 })
 
