@@ -204,14 +204,17 @@ export async function topup(input: {
   organizationId: string
   amount: Credits
   idempotencyKey: string
+  source?: "balance" | "payg"
   metadata?: Record<string, unknown>
 }): Promise<bigint> {
   if (input.amount <= 0n) throw new Error("topup amount must be positive")
+  const source = input.source ?? "balance"
   return db.transaction(async (tx) => {
     const wallet = await lockWallet(input.organizationId, tx)
     await expireWallet(wallet, tx, new Date())
-    if (await claimGrant(tx, wallet, { ...input, source: "balance" })) {
-      wallet.balance += input.amount
+    if (await claimGrant(tx, wallet, { ...input, source })) {
+      if (source === "payg") wallet.paygBalance += input.amount
+      else wallet.balance += input.amount
       await finishGrant(tx, wallet, input.idempotencyKey)
     }
     return total(wallet)
@@ -443,7 +446,7 @@ function returnReserved(
 ): { balanceDelta: bigint; paygDelta: bigint } {
   const paygDelta =
     reservation.paygGeneration === wallet.paygGeneration &&
-    wallet.paygBalanceExpiresAt
+    (!wallet.paygBalanceExpiresAt || wallet.paygBalanceExpiresAt > new Date())
       ? amount < reservation.paygReserved
         ? amount
         : reservation.paygReserved

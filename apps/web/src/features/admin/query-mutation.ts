@@ -11,6 +11,7 @@ import type {
   CreateParameterOptionInput,
   CreatePromoLinkInput,
   CreateVendorInput,
+  GrantAdminCreditsInput,
   ReplaceModelParameterBinding,
   UpdateCommandInput,
   UpdateContentCategoryInput,
@@ -498,6 +499,12 @@ export const deleteAdminPromoLinkMutationOptions = () =>
     meta: {
       invalidateQueries: [keysFactory.promoLinks],
     },
+  })
+
+export const grantAdminCreditsMutationOptions = () =>
+  mutationOptions({
+    mutationFn: (input: GrantAdminCreditsInput) =>
+      requests.grantAdminCredits(input),
   })
 
 export const syncAdminCatalogMutationOptions = () =>

@@ -347,6 +347,13 @@ export const adminRoutes = new Elysia({ prefix: "/admin" })
       params: z.object({ id: z.uuid() }),
     },
   )
+  .post(
+    "/credits/grant",
+    ({ body, user }) => adminService.grantAdminCredits(body, user.id),
+    {
+      body: adminService.grantAdminCreditsSchema,
+    },
+  )
   .get(
     "/db-stats",
     ({ query }) =>

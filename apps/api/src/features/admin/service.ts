@@ -1,7 +1,10 @@
-import { sql } from "drizzle-orm"
+import { asc, eq, sql } from "drizzle-orm"
+import { z } from "zod"
 import { db, pool } from "@/db"
+import { member, organization, user } from "@/db/schema"
 import { resetCommandCache } from "@/catalog/commands"
 import { syncCatalog, type CatalogWriteMode } from "@/catalog/populate"
+import { billingService } from "@/features/billing/service"
 import { BadRequest, Conflict, NotFound } from "@/features/error"
 import {
   isRegisteredMediaAdapter,
@@ -45,7 +48,6 @@ import type {
   replaceSkillCategoriesSchema,
   updateSkillSchema,
 } from "../skills/schema"
-import type { z } from "zod"
 
 type CreateModelInput = z.infer<typeof createModelSchema>
 type UpdateModelInput = z.infer<typeof updateModelSchema>
@@ -804,6 +806,116 @@ export const updatePromoLink = async (
 
 export const deletePromoLink = async (id: string) =>
   promoLinksService.deletePromoLink(id)
+
+// ======================== Credits Grant ========================
+
+export const grantAdminCreditsSchema = z.object({
+  targetType: z.enum(["email", "userId", "organizationId"]),
+  targetValue: z.string().trim().min(1),
+  creditType: z.enum(["balance", "payg"]),
+  amount: z.number().int().positive().max(100_000_000),
+  reason: z.string().trim().max(500).optional(),
+})
+
+export type GrantAdminCreditsInput = z.infer<typeof grantAdminCreditsSchema>
+
+export const grantAdminCredits = async (
+  input: GrantAdminCreditsInput,
+  grantedByUserId?: string | null,
+) => {
+  const trimmedTarget = input.targetValue.trim()
+  if (!trimmedTarget) {
+    throw new BadRequest("Target value is required")
+  }
+
+  let targetOrg: { id: string; name: string } | undefined
+  let matchedUser: { id: string; email: string } | undefined
+
+  if (input.targetType === "organizationId") {
+    const [orgRow] = await db
+      .select({ id: organization.id, name: organization.name })
+      .from(organization)
+      .where(eq(organization.id, trimmedTarget))
+      .limit(1)
+
+    if (!orgRow) {
+      throw new NotFound("Organization not found")
+    }
+    targetOrg = orgRow
+  } else {
+    const [userRow] = await db
+      .select({ id: user.id, email: user.email })
+      .from(user)
+      .where(
+        input.targetType === "email"
+          ? sql`lower(${user.email}) = ${trimmedTarget.toLowerCase()}`
+          : eq(user.id, trimmedTarget),
+      )
+      .limit(1)
+
+    if (!userRow) {
+      throw new NotFound("User not found")
+    }
+    matchedUser = userRow
+
+    const [membershipRow] = await db
+      .select({
+        id: organization.id,
+        name: organization.name,
+      })
+      .from(member)
+      .innerJoin(organization, eq(member.organizationId, organization.id))
+      .where(eq(member.userId, userRow.id))
+      .orderBy(
+        sql`CASE WHEN ${member.role} = 'owner' THEN 0 ELSE 1 END`,
+        asc(member.createdAt),
+      )
+      .limit(1)
+
+    if (!membershipRow) {
+      throw new NotFound("User does not belong to any organization")
+    }
+    targetOrg = membershipRow
+  }
+
+  const amount = BigInt(input.amount)
+  const idempotencyKey = `admin-grant:${crypto.randomUUID()}`
+  const reason = input.reason?.trim() || "admin_manual_grant"
+  const metadata: Record<string, unknown> = {
+    reason,
+    grantedByUserId: grantedByUserId ?? null,
+    targetType: input.targetType,
+    targetValue: trimmedTarget,
+    ...(matchedUser
+      ? {
+          targetUserId: matchedUser.id,
+          targetUserEmail: matchedUser.email,
+        }
+      : {}),
+  }
+
+  await billingService.topup({
+    organizationId: targetOrg.id,
+    amount,
+    idempotencyKey,
+    source: input.creditType,
+    metadata,
+  })
+
+  const balances = await billingService.getBalances(targetOrg.id)
+
+  return {
+    organizationId: targetOrg.id,
+    organizationName: targetOrg.name,
+    userId: matchedUser?.id ?? null,
+    userEmail: matchedUser?.email ?? null,
+    creditType: input.creditType,
+    grantedAmount: input.amount,
+    balance: Number(balances.balance),
+    subscriptionBalance: Number(balances.subscriptionBalance),
+    paygBalance: Number(balances.paygBalance),
+  }
+}
 
 // ======================== Database Performance Stats ========================
 
