@@ -23,6 +23,8 @@ import type {
   CreateParameterOptionInput,
   CreatePromoLinkInput,
   CreateVendorInput,
+  GrantAdminCreditsInput,
+  GrantAdminCreditsResult,
   ModelParameterBinding,
   ReplaceModelParameterBinding,
   UpdateCommandInput,
@@ -407,6 +409,13 @@ export const deleteAdminPromoLink = async (
   id: string,
 ): Promise<{ ok: true }> => {
   const response = await api.delete(`/admin/promo-links/${id}`)
+  return response.data
+}
+
+export const grantAdminCredits = async (
+  input: GrantAdminCreditsInput,
+): Promise<GrantAdminCreditsResult> => {
+  const response = await api.post("/admin/credits/grant", input)
   return response.data
 }
 

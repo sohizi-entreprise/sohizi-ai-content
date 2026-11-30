@@ -339,3 +339,27 @@ export type CreatePromoLinkInput = {
 export type UpdatePromoLinkInput = Partial<
   Omit<CreatePromoLinkInput, "code" | "credits">
 >
+
+export type AdminCreditTargetType = "email" | "userId" | "organizationId"
+
+export type AdminCreditPoolType = "balance" | "payg"
+
+export type GrantAdminCreditsInput = {
+  targetType: AdminCreditTargetType
+  targetValue: string
+  creditType: AdminCreditPoolType
+  amount: number
+  reason?: string
+}
+
+export type GrantAdminCreditsResult = {
+  organizationId: string
+  organizationName: string
+  userId: string | null
+  userEmail: string | null
+  creditType: AdminCreditPoolType
+  grantedAmount: number
+  balance: number
+  subscriptionBalance: number
+  paygBalance: number
+}

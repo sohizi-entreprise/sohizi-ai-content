@@ -12,6 +12,8 @@ import {
   TableHeader,
   TableRow,
 } from "@sohizi/ui/table"
+import { GrantCreditsDialog } from "./grant-credits-dialog"
+import type { AdminCreditTargetType } from "../types"
 import { authClient, useSession } from "@/lib/auth-client"
 import { getErrorMessage } from "@/lib/errors"
 
@@ -56,6 +58,19 @@ export function UsersPage() {
     null,
   )
   const [actionError, setActionError] = useState<string | null>(null)
+  const [grantDialogOpen, setGrantDialogOpen] = useState(false)
+  const [grantInitialTarget, setGrantInitialTarget] = useState<{
+    targetType: AdminCreditTargetType
+    targetValue: string
+  } | null>(null)
+
+  const openGrantCreditsDialog = (target?: {
+    targetType: AdminCreditTargetType
+    targetValue: string
+  }) => {
+    setGrantInitialTarget(target ?? null)
+    setGrantDialogOpen(true)
+  }
 
   const offset = pageIndex * PAGE_SIZE
 
@@ -152,6 +167,9 @@ export function UsersPage() {
             workspace.
           </p>
         </div>
+        <Button type="button" onClick={() => openGrantCreditsDialog()}>
+          Add credits
+        </Button>
       </div>
 
       <search>
@@ -314,7 +332,20 @@ export function UsersPage() {
                   <TableCell className="text-sm text-muted-foreground">
                     {formatDate(userRow.createdAt)}
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="space-x-2 text-right">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        openGrantCreditsDialog({
+                          targetType: "email",
+                          targetValue: userRow.email,
+                        })
+                      }
+                    >
+                      Add credits
+                    </Button>
                     <Button
                       type="button"
                       size="sm"
@@ -381,6 +412,12 @@ export function UsersPage() {
           </Button>
         </div>
       </div>
+
+      <GrantCreditsDialog
+        open={grantDialogOpen}
+        onOpenChange={setGrantDialogOpen}
+        initialTarget={grantInitialTarget}
+      />
     </div>
   )
 }

@@ -30,6 +30,7 @@ export class BillingService {
     organizationId: string
     amount: Credits
     idempotencyKey: string
+    source?: "balance" | "payg"
     metadata?: Record<string, unknown>
   }): Promise<bigint> {
     return repo.topup(input)
