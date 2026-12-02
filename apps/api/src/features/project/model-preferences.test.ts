@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test"
 import { loadPreferences } from "@/catalog/preferences"
+import { mainAgentPrompt } from "@/features/ai/agent/prompts"
 import {
   buildModelPreferencesPrompt,
   computePreferenceCostAndEstimate,
@@ -203,14 +204,30 @@ describe("model-preferences", () => {
     expect(imageRow?.modelId).toBe("x-ai/grok-imagine-image-v2.0/text-to-image")
   })
 
-  it("builds the <project-model-preferences> system prompt block", async () => {
+  it("builds the dynamic model preferences lines and renders them into the main agent prompt template", async () => {
     const definitions = await loadPreferences()
     const prompt = buildModelPreferencesPrompt(definitions)
 
-    expect(prompt).toContain("<project-model-preferences>")
-    expect(prompt).toContain("openai/gpt-image-2.5-sunburst/text-to-image")
-    expect(prompt).toContain("bytedance/seedance-2.0-fast/text-to-video")
-    expect(prompt).toContain("You are not restricted to these models")
+    expect(prompt).toContain(
+      "- text-to-image: `openai/gpt-image-2.5-sunburst/text-to-image` (preferred settings: quality=medium, resolution=1k)",
+    )
+    expect(prompt).toContain(
+      "- text-to-video: `bytedance/seedance-2.0-fast/text-to-video` (preferred settings: resolution=720p)",
+    )
     expect(prompt).not.toContain("anthropic/claude-sonnet-5-5")
+    expect(prompt).not.toContain("rough/draft")
+
+    const renderedMainPrompt = mainAgentPrompt
+      .replace("{{MODELS_PREFERENCES}}", prompt)
+      .trim()
+
+    expect(renderedMainPrompt).toContain("<project-model-preferences>")
+    expect(renderedMainPrompt).toContain(
+      "Before generating any image or video, you MUST read and follow `/system/skills/image-video-generation`",
+    )
+    expect(renderedMainPrompt).toContain(
+      "You are not restricted to these models",
+    )
+    expect(renderedMainPrompt.endsWith("</system_files_guardrails>")).toBe(true)
   })
 })

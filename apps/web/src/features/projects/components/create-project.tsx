@@ -1,47 +1,34 @@
 import { captureAnalyticsEvent } from "@sohizi/analytics/browser"
-import { useState } from "react"
+import { cloneElement, isValidElement } from "react"
 import { useMutation } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { IconCirclePlusFilled } from "@tabler/icons-react"
 import { toast } from "sonner"
 import { isAxiosError } from "axios"
 import { Button } from "@sohizi/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@sohizi/ui/dialog"
-import { Input } from "@sohizi/ui/input"
-import { Label } from "@sohizi/ui/label"
 import { Spinner } from "@sohizi/ui/spinner"
 import { createProjectMutationOptions } from "../query-mutation"
-import { createProjectSchema } from "../schema"
-import type { FormEvent, ReactNode } from "react"
+import { DEFAULT_PROJECT_TITLE, createProjectSchema } from "../schema"
+import type { MouseEvent, ReactElement, ReactNode } from "react"
 
 type CreateProjectProps = {
   trigger?: ReactNode
 }
 
 export default function CreateProject({ trigger }: CreateProjectProps) {
-  const [open, setOpen] = useState(false)
-  const [name, setName] = useState("")
-  const [error, setError] = useState("")
   const { mutate: createProject, isPending } = useMutation(
     createProjectMutationOptions,
   )
   const navigate = useNavigate()
 
-  const handleCreateProject = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    setError("")
+  const handleCreateProject = () => {
+    if (isPending) return
 
-    const output = createProjectSchema.safeParse({ title: name.trim() })
+    const output = createProjectSchema.safeParse({
+      title: DEFAULT_PROJECT_TITLE,
+    })
     if (!output.success) {
-      setError(output.error.issues[0]?.message ?? "Invalid project name")
+      toast.error(output.error.issues[0]?.message ?? "Invalid project name")
       return
     }
 
@@ -52,8 +39,6 @@ export default function CreateProject({ trigger }: CreateProjectProps) {
           mode: "blank",
         })
         toast.success("Blank project created")
-        setName("")
-        setOpen(false)
         await navigate({
           to: "/projects/$projectId/editor",
           params: {
@@ -66,10 +51,10 @@ export default function CreateProject({ trigger }: CreateProjectProps) {
           isAxiosError(createError) &&
           typeof createError.response?.data?.error === "string"
         ) {
-          setError(createError.response.data.error)
+          toast.error(createError.response.data.error)
           return
         }
-        setError(
+        toast.error(
           createError instanceof Error
             ? createError.message
             : "Failed to create project",
@@ -78,59 +63,31 @@ export default function CreateProject({ trigger }: CreateProjectProps) {
     })
   }
 
+  if (trigger && isValidElement(trigger)) {
+    const element = trigger as ReactElement<{
+      onClick?: (event: MouseEvent) => void
+      disabled?: boolean
+    }>
+    return cloneElement(element, {
+      disabled: isPending || element.props.disabled,
+      onClick: (event: MouseEvent) => {
+        element.props.onClick?.(event)
+        if (!event.defaultPrevented) {
+          handleCreateProject()
+        }
+      },
+    })
+  }
+
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        {trigger ?? (
-          <Button className="flex items-center gap-2 rounded-xl px-5 font-semibold">
-            <IconCirclePlusFilled className="size-5" />
-            Start blank project
-          </Button>
-        )}
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Start blank project</DialogTitle>
-          <DialogDescription>
-            Create an empty project you can fill in from scratch.
-          </DialogDescription>
-        </DialogHeader>
-
-        <form onSubmit={handleCreateProject} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="project-name">Project name</Label>
-            <Input
-              id="project-name"
-              type="text"
-              placeholder="Short film storyboard"
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value)
-                setError("")
-              }}
-              required
-              autoFocus
-            />
-          </div>
-
-          {error && <p className="text-sm text-destructive">{error}</p>}
-
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setOpen(false)}
-              disabled={isPending}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" disabled={isPending || !name.trim()}>
-              {isPending && <Spinner />}
-              {isPending ? "Creating..." : "Start blank project"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <Button
+      type="button"
+      onClick={handleCreateProject}
+      disabled={isPending}
+      className="flex items-center gap-2 rounded-xl px-5 font-semibold"
+    >
+      {isPending ? <Spinner /> : <IconCirclePlusFilled className="size-5" />}
+      {isPending ? "Creating..." : "Start blank project"}
+    </Button>
   )
 }

@@ -10,8 +10,10 @@ export const presetSelectionSchema = z.object({
   value: z.string().min(1),
 })
 
+export const DEFAULT_PROJECT_TITLE = "Untitled project"
+
 export const createInputProjectSchema = z.object({
-  title: titleSchema,
+  title: titleSchema.optional().default(DEFAULT_PROJECT_TITLE),
   brief: z.string().trim().optional(),
   presets: z.array(presetSelectionSchema),
   commandId: z.string().min(1).nullable().optional(),
@@ -19,7 +21,7 @@ export const createInputProjectSchema = z.object({
 })
 
 export const createBlankProjectSchema = z.object({
-  title: titleSchema,
+  title: titleSchema.optional().default(DEFAULT_PROJECT_TITLE),
 })
 
 export const createProjectSchema = z.union([

@@ -50,8 +50,9 @@ const registerAgent = (definition: AgentDefinition): void => {
 registerAgent({
   name: "main-agent",
   description: "The main agent for the application.",
-  baseSystemPrompt:
-    mainAgentPrompt + "\n\n" + fileSystemPrompt + "\n\n" + buildFileApiDoc(),
+  baseSystemPrompt: mainAgentPrompt
+    .replace("{{FILE_SYSTEM_PROMPT}}", fileSystemPrompt)
+    .replace("{{FILE_SYSTEM_API_DOC}}", buildFileApiDoc().trim()),
   modelConfig: {
     tools: getSchemas([
       allTools.manageTodoListTool,

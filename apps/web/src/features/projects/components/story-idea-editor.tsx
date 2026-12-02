@@ -44,7 +44,7 @@ type StoryIdeaEditorProps = {
 export default function StoryIdeaEditor({
   onChange,
   onSubmit,
-  placeholder = "Write your project brief — describe the concept, story, key message, or visual direction...",
+  placeholder = "Describe your concept, hook, target audience, visual aesthetic, or camera rhythm... E.g., A moody neon-lit cyberpunk market where a robotic artisan crafts memories for rogue androids. Pacing should start intimate, then escalate.",
   className,
   ref,
 }: StoryIdeaEditorProps) {
@@ -53,7 +53,7 @@ export default function StoryIdeaEditor({
     onSubmitRef.current = onSubmit
   }, [onSubmit])
 
-  const submitOnEnter = useMemo(
+  const submitOnModEnter = useMemo(
     () =>
       Extension.create({
         name: "storyIdeaSubmitOnEnter",
@@ -62,17 +62,20 @@ export default function StoryIdeaEditor({
             new Plugin({
               key: new PluginKey("storyIdeaSubmitOnEnter"),
               props: {
-                // handleKeyDown(_view, event) {
-                //   if (event.key === "Enter" && !event.shiftKey) {
-                //     const submit = onSubmitRef.current
-                //     if (submit) {
-                //       event.preventDefault()
-                //       submit()
-                //       return true
-                //     }
-                //   }
-                //   return false
-                // },
+                handleKeyDown(_view, event) {
+                  if (
+                    event.key === "Enter" &&
+                    (event.metaKey || event.ctrlKey)
+                  ) {
+                    const submit = onSubmitRef.current
+                    if (submit) {
+                      event.preventDefault()
+                      submit()
+                      return true
+                    }
+                  }
+                  return false
+                },
               },
             }),
           ]
@@ -97,14 +100,14 @@ export default function StoryIdeaEditor({
           gfm: true,
         },
       }),
-      submitOnEnter,
+      submitOnModEnter,
     ],
     content: "",
     contentType: "markdown",
     editorProps: {
       attributes: {
         class:
-          "story-idea-tiptap min-h-[60px] w-full outline-none text-base leading-7 text-foreground",
+          "story-idea-tiptap min-h-[84px] w-full outline-none text-sm sm:text-base leading-relaxed text-foreground",
       },
     },
     onUpdate: ({ editor: updatedEditor }) => {
@@ -128,8 +131,8 @@ export default function StoryIdeaEditor({
     <EditorContent
       editor={editor}
       className={cn(
-        "min-w-0 w-full flex-1 pt-0.5 text-base",
-        "[&_.is-editor-empty:first-child::before]:pointer-events-none [&_.is-editor-empty:first-child::before]:float-left [&_.is-editor-empty:first-child::before]:h-0 [&_.is-editor-empty:first-child::before]:text-base [&_.is-editor-empty:first-child::before]:text-muted-foreground [&_.is-editor-empty:first-child::before]:content-[attr(data-placeholder)]",
+        "min-w-0 w-full flex-1 pt-0.5 text-sm sm:text-base",
+        "[&_.is-editor-empty:first-child::before]:pointer-events-none [&_.is-editor-empty:first-child::before]:float-left [&_.is-editor-empty:first-child::before]:h-0 [&_.is-editor-empty:first-child::before]:text-sm sm:[&_.is-editor-empty:first-child::before]:text-base [&_.is-editor-empty:first-child::before]:leading-relaxed [&_.is-editor-empty:first-child::before]:text-muted-foreground/65 [&_.is-editor-empty:first-child::before]:content-[attr(data-placeholder)]",
         "[&_.ProseMirror]:outline-none [&_.ProseMirror_p]:my-0",
         "[&_.ProseMirror_h1]:my-1 [&_.ProseMirror_h1]:text-xl [&_.ProseMirror_h1]:font-semibold",
         "[&_.ProseMirror_h2]:my-1 [&_.ProseMirror_h2]:text-lg [&_.ProseMirror_h2]:font-semibold",

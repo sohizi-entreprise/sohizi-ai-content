@@ -5,6 +5,7 @@ import {
   executeAddTrack,
   executeBatch,
   executeGenerateCaptions,
+  executeListClips,
   executeRemoveClip,
   executeRemoveTrack,
   executeRippleShift,
@@ -494,5 +495,134 @@ describe("api-video-editor handlers videoEditorChanges", () => {
     )
     expect(splitCapRes.success).toBe(true)
     expect(splitCapRes.videoEditorChanges).toHaveLength(2)
+  })
+
+  it("rejects clips passed with assetId instead of url and fileName, and applies defaults when valid", async () => {
+    const assetOnlyRes = await executeAddClip(
+      {
+        endpoint: "/video-editor/clips/add",
+        method: "POST",
+        body: {
+          trackId: "track-1",
+          type: "video",
+          startFrame: 0,
+          endFrame: 60,
+          sourceStartFrame: 0,
+          sourceDurationInFrames: 150,
+          properties: {
+            fit: "cover",
+            assetId: "0b860374-dd45-42a2-aee3-ac1bb40e7329",
+          },
+        },
+      },
+      mockOptions,
+    )
+    expect(assetOnlyRes.success).toBe(false)
+    expect(assetOnlyRes.output).toContain("properties.url")
+    expect(assetOnlyRes.output).toContain("properties.fileName")
+    expect(assetOnlyRes.output).toContain(
+      'Pass "url" and "fileName" directly in properties',
+    )
+
+    const batchBadRes = await executeBatch(
+      {
+        endpoint: "/video-editor/batch",
+        method: "POST",
+        body: {
+          filePath: "/video.ve",
+          operations: [
+            {
+              op: "add_clip",
+              data: {
+                trackId: "track-1",
+                type: "video",
+                startFrame: 0,
+                endFrame: 60,
+                sourceStartFrame: 0,
+                sourceDurationInFrames: 150,
+                properties: {
+                  fit: "cover",
+                  assetId: "0b860374-dd45-42a2-aee3-ac1bb40e7329",
+                },
+              },
+            },
+          ],
+        },
+      },
+      mockOptions,
+    )
+    expect(batchBadRes.success).toBe(false)
+    expect(batchBadRes.output).toContain("batch add_clip")
+    expect(batchBadRes.output).toContain("properties.url")
+
+    const minimalValidRes = await executeAddClip(
+      {
+        endpoint: "/video-editor/clips/add",
+        method: "POST",
+        body: {
+          trackId: "track-1",
+          type: "video",
+          startFrame: 0,
+          endFrame: 60,
+          sourceStartFrame: 0,
+          sourceDurationInFrames: 150,
+          properties: {
+            url: "https://example.com/scene-01.mp4",
+            fileName: "scene-01",
+            fit: "cover",
+          },
+        },
+      },
+      mockOptions,
+    )
+    expect(minimalValidRes.success).toBe(true)
+    expect(minimalValidRes.videoEditorChanges).toEqual([
+      {
+        type: "add_clip",
+        clip: {
+          ...mockClip,
+          id: "clip-created",
+          startFrame: 0,
+          endFrame: 60,
+          sourceStartFrame: 0,
+          sourceDurationInFrames: 150,
+          properties: {
+            url: "https://example.com/scene-01.mp4",
+            fileName: "scene-01",
+            fit: "cover",
+            volume: 1,
+            opacity: 1,
+            speed: 1,
+            borderRadius: 0,
+          },
+        },
+      },
+    ])
+  })
+
+  it("flags [MISSING url] in clip list output if a stored media clip has no url", async () => {
+    setVideoEditorHandlerDepsForTests({
+      repo: {
+        ...repoFake,
+        getClipsByFilters: async () => [
+          {
+            ...mockClip,
+            properties: { fit: "cover", assetId: "asset-123" },
+          },
+        ],
+      } as never,
+      service: { addCaption: async () => ({ ok: true }) } as never,
+    })
+
+    const listRes = await executeListClips(
+      {
+        endpoint: "/video-editor/clips/list",
+        method: "GET",
+        params: { filePath: "/video.ve" },
+      },
+      mockOptions,
+    )
+    expect(listRes.success).toBe(true)
+    expect(listRes.output).toContain("[MISSING url]")
   })
 })

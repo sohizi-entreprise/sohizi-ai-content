@@ -8,6 +8,7 @@ type SchemaDef = {
   entries?: Record<string, unknown>
   values?: readonly unknown[]
   defaultValue?: unknown
+  options?: readonly z.ZodType[]
 }
 
 type FieldInfo = {
@@ -88,7 +89,21 @@ function typeLabel(schema: z.ZodType): string {
       const itemType = def.element ?? def.innerType
       return itemType ? `${typeLabel(unwrap(itemType).schema)}[]` : "array"
     }
-    case "object":
+    case "union": {
+      if (Array.isArray(def.options) && def.options.length > 0) {
+        return `(${def.options.map((opt) => typeLabel(unwrap(opt).schema)).join(" | ")})`
+      }
+      return "union"
+    }
+    case "object": {
+      if (def.shape && Object.keys(def.shape).length > 0) {
+        const fields = Object.entries(def.shape).map(
+          ([k, v]) => formatField(k, v).signature,
+        )
+        return `{ ${fields.join(", ")} }`
+      }
+      return "object"
+    }
     case "record":
       return "object"
     default:

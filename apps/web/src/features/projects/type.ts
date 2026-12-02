@@ -1,3 +1,5 @@
+import type { ChatCompletionResponse } from "@/features/chat/types"
+
 export type ProjectBrief = {
   format: string
   genre: string
@@ -55,6 +57,7 @@ export type ProjectResponse = {
   fromTemplateId: string | null
   createdAt: string
   updatedAt: string
+  initialChat?: ChatCompletionResponse | null
 }
 
 export type ProjectListItem = {

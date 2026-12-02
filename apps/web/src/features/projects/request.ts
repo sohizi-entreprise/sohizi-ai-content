@@ -18,6 +18,7 @@ import type { createProjectSchema, renameProjectSchema } from "./schema"
 import type { z } from "zod"
 import api from "@/lib/axios"
 import { throwApiError } from "@/lib/errors"
+import { parseSseStream } from "@/lib/sse"
 
 export const listProjects = async (
   cursor?: string,
@@ -73,6 +74,79 @@ export const getProjectOptions = async (
     params: generationTarget ? { generationTarget } : undefined,
   })
   return response.data
+}
+
+export type StreamProjectIdeaParams = {
+  format?: string
+  presets?: Array<{ id: string; value: string }>
+  signal?: AbortSignal
+  onChunk: (text: string) => void
+}
+
+export const streamProjectIdea = async ({
+  format,
+  presets = [],
+  signal,
+  onChunk,
+}: StreamProjectIdeaParams): Promise<void> => {
+  const response = await fetch("/api/projects/generate-idea", {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "text/event-stream",
+    },
+    body: JSON.stringify({
+      ...(format ? { format } : {}),
+      presets,
+    }),
+    signal,
+  })
+
+  if (!response.ok) {
+    let errorMessage = "Failed to generate idea"
+    try {
+      const data = (await response.json()) as {
+        error?: string
+        message?: string
+      }
+      if (typeof data.error === "string" && data.error) {
+        errorMessage = data.error
+      } else if (typeof data.message === "string" && data.message) {
+        errorMessage = data.message
+      }
+    } catch {
+      // ignore JSON parse error
+    }
+    throw new Error(errorMessage)
+  }
+
+  if (!response.body) {
+    throw new Error("Empty response stream")
+  }
+
+  for await (const message of parseSseStream(response.body)) {
+    if (!message.data) continue
+    let parsed: { text?: string; error?: string; event?: string }
+    try {
+      parsed = JSON.parse(message.data) as {
+        text?: string
+        error?: string
+        event?: string
+      }
+    } catch {
+      continue
+    }
+
+    const eventType = message.event || parsed.event
+    if (eventType === "delta" && typeof parsed.text === "string") {
+      onChunk(parsed.text)
+    } else if (eventType === "error") {
+      throw new Error(parsed.error || "Failed to generate idea")
+    } else if (eventType === "done") {
+      break
+    }
+  }
 }
 
 export const listFileTreePerDirectory = async (

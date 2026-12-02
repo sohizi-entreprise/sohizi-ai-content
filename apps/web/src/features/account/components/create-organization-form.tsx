@@ -4,7 +4,7 @@ import { Button } from "@sohizi/ui/button"
 import { Input } from "@sohizi/ui/input"
 import { Label } from "@sohizi/ui/label"
 import { Spinner } from "@sohizi/ui/spinner"
-import { toSlug } from "../lib"
+import { generateSlugSuffix, toSlug } from "../lib"
 import { organization } from "@/lib/auth-client"
 
 export function CreateOrganizationForm({
@@ -15,6 +15,7 @@ export function CreateOrganizationForm({
   submitLabel?: string
 }) {
   const [name, setName] = useState("")
+  const [slugSuffix, setSlugSuffix] = useState(() => generateSlugSuffix())
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
 
@@ -23,7 +24,7 @@ export function CreateOrganizationForm({
     setError("")
     setLoading(true)
 
-    const slug = toSlug(name)
+    const slug = toSlug(name, slugSuffix)
     const { data: orgData, error: orgError } = await organization.create({
       name,
       slug,
@@ -39,6 +40,7 @@ export function CreateOrganizationForm({
     await organization.setActive({ organizationId: orgData.id })
     await onCreated()
     setName("")
+    setSlugSuffix(generateSlugSuffix())
     setLoading(false)
   }
 
@@ -56,7 +58,9 @@ export function CreateOrganizationForm({
           autoFocus
         />
         {name && (
-          <p className="text-xs text-muted-foreground">Slug: {toSlug(name)}</p>
+          <p className="text-xs text-muted-foreground">
+            Slug: {toSlug(name, slugSuffix)}
+          </p>
         )}
       </div>
 

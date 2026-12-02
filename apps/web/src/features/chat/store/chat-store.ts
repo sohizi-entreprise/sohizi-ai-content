@@ -28,6 +28,7 @@ export type StoreConversation = Conversation & {
 type ChatState = {
   userPrompt: string
   activeConversation: StoreConversation | null
+  userRequestedNewChat: boolean
   model: LlmModel | null
   reasoningEffortByModelId: Record<string, string>
   attachedFiles: Array<AttachedFile>
@@ -50,6 +51,7 @@ type ChatActions = {
   clearInput: () => void
   reset: () => void
   init: (projectId: string) => void
+  startNewConversation: (projectId: string) => void
   addAttachedFile: (file: AttachedFile) => void
   removeAttachedFile: (id: string) => void
   updateAttachedFile: (id: string, file: AttachedFileUpdate) => void
@@ -58,6 +60,7 @@ type ChatActions = {
 const initialState: ChatState = {
   userPrompt: "",
   activeConversation: null,
+  userRequestedNewChat: false,
   model: null,
   reasoningEffortByModelId: {},
   attachedFiles: [],
@@ -72,6 +75,7 @@ const initialState: ChatState = {
 function applyChatState(state: ChatState, next: ChatState) {
   state.userPrompt = next.userPrompt
   state.activeConversation = next.activeConversation
+  state.userRequestedNewChat = next.userRequestedNewChat
   state.model = next.model
   state.reasoningEffortByModelId = { ...next.reasoningEffortByModelId }
   state.attachedFiles = next.attachedFiles
@@ -94,7 +98,11 @@ export const useChatStore = create<ChatState & ChatActions>()(
         }
       }),
     setActiveConversation: (conversation) =>
-      set({ activeConversation: conversation, liveRunMessages: null }),
+      set({
+        activeConversation: conversation,
+        userRequestedNewChat: false,
+        liveRunMessages: null,
+      }),
     patchActiveConversation: (conversation) =>
       set((state) => {
         if (state.activeConversation) {
@@ -117,6 +125,13 @@ export const useChatStore = create<ChatState & ChatActions>()(
     init: (projectId) =>
       set((state) => {
         applyChatState(state, createInitialState(projectId))
+      }),
+    startNewConversation: (projectId) =>
+      set((state) => {
+        applyChatState(state, {
+          ...createInitialState(projectId),
+          userRequestedNewChat: true,
+        })
       }),
     reset: () =>
       set((state) => {
