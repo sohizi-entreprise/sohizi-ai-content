@@ -16,6 +16,7 @@ import {
   parameterOptions,
   presetOptions,
   presets,
+  skills,
 } from "@/db/schema"
 import type {
   ModelBasePricing,
@@ -36,6 +37,7 @@ import { presetOptionIdFromKeyValue } from "./ids"
 import { loadCatalog, withInheritedFileType, type Catalog } from "./load"
 import { resetPreferenceCache } from "./preferences"
 import { resetPresetCache } from "./presets"
+import { resetSkillCache } from "./skills"
 import { validateCatalog, validateTrackedModels } from "./validate"
 
 const toText = (value: unknown): string | null => {
@@ -292,6 +294,12 @@ async function deleteMissing(
     commands.id,
     catalog.commands.map((command) => command.id),
   )
+  removed += await deleteMissingIds(
+    tx,
+    skills,
+    skills.id,
+    (catalog.skills ?? []).map((skill) => skill.id),
+  )
   return removed
 }
 
@@ -318,7 +326,8 @@ export async function syncCatalog(
       catalog.models.length === 0 ||
       catalog.vendors.length === 0 ||
       catalog.presets.length === 0 ||
-      catalog.commands.length === 0)
+      catalog.commands.length === 0 ||
+      (catalog.skills ?? []).length === 0)
   ) {
     throw new Error(
       `${script} aborted: refusing to wipe the catalog tables from an empty file set`,
@@ -743,6 +752,34 @@ export async function syncCatalog(
       }
     }
 
+    const catalogSkills = catalog.skills ?? []
+    if (catalogSkills.length > 0) {
+      const query = tx.insert(skills).values(
+        catalogSkills.map((skill, index) => ({
+          id: skill.id,
+          name: skill.name,
+          description: skill.description,
+          instructions: skill.instructions,
+          isDefault: skill.isDefault,
+          sortOrder: skill.sortOrder ?? index,
+        })),
+      )
+      if (mode === "overwrite") {
+        await query.onConflictDoUpdate({
+          target: skills.id,
+          set: touched(mode, {
+            name: excluded("name"),
+            description: excluded("description"),
+            instructions: excluded("instructions"),
+            isDefault: excluded("is_default"),
+            sortOrder: excluded("sort_order"),
+          }),
+        })
+      } else {
+        await query.onConflictDoNothing()
+      }
+    }
+
     const preferences = catalog.preferences ?? []
     if (preferences.length > 0) {
       const query = tx.insert(modelPreferences).values(
@@ -784,6 +821,7 @@ export async function syncCatalog(
   resetPresetCache()
   resetCommandCache()
   resetPreferenceCache()
+  resetSkillCache()
 
   return { mode, removed }
 }

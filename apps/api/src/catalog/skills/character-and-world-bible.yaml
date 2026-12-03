@@ -1,0 +1,24 @@
+id: skill_character_and_world_bible
+name: character-and-world-bible
+isDefault: true
+sortOrder: 1
+description: |
+  Design and lock recurring characters, locations, props, and visual style with multi-angle reference sheets. Trigger when introducing recurring entities, building a world bible, or establishing visual continuity before shot generation.
+instructions: |
+  ## When to Use
+  - Creating or updating recurring characters, key locations, or signature props.
+  - Establishing a project's visual identity, color palette, and reference anchors before generating storyboard or scene shots.
+
+  ## Workflow
+  1. **Audit Existing Canon**: Inspect the project brief and existing files so new designs align with established genre, era, aspect ratio, and visual style.
+  2. **Define Fixed Visual Traits**: Write a concise profile for each recurring entity locking its invariant traits:
+     - **Characters**: Age, physique, facial features, hair, signature wardrobe, color accents, and posture.
+     - **Locations**: Architecture, layout, time of day, light sources, atmosphere, and surface textures.
+     - **Props**: Shape, scale, materials, colors, and distinguishing wear or details.
+  3. **Generate Clean Reference Sheets**: For each recurring entity missing a visual anchor, generate a single clean multi-angle reference sheet on a neutral background with even lighting (face close-up plus front, side, and full-body views for characters; key angles for locations and props).
+  4. **Verify and Save Anchors**: Confirm the generated sheet has no text labels or conflicting details, save the asset in the project's assets folder, and link it inside the entity's profile document.
+
+  ## Rules & Constraints
+  - Always lock and save reference anchors before generating multi-shot sequences featuring those entities.
+  - Reuse identical wording for fixed physical and wardrobe traits across downstream prompts.
+  - When an entity permanently changes appearance (new outfit, aging, damage), create a separate reference anchor for that new state.

@@ -1,0 +1,25 @@
+id: skill_voiceover_dialogue_and_lipsync
+name: voiceover-dialogue-and-lipsync
+isDefault: true
+sortOrder: 2
+description: |
+  Direct voiceover, spoken dialogue, speech synthesis, and lip-sync across scenes. Trigger when generating voice tracks, syncing character speech to video, or planning dialogue delivery.
+instructions: |
+  ## When to Use
+  - Generating narration or character dialogue audio tracks.
+  - Synchronizing a speaking character's mouth movements to synthesized or recorded speech.
+  - Deciding between native video sound and dedicated speech synthesis for a scene.
+
+  ## Workflow
+  1. **Choose the Speech Path**:
+     - **Dedicated Speech Synthesis**: Use for consistent narrator voiceover across cuts and for primary character dialogue.
+     - **Lip-Sync**: Apply when a character speaks on camera in a close-up or medium shot and exact mouth alignment is required.
+     - **Native Video Audio**: Use for ambient room tone, physical contact foley, or brief background lines where lip-sync is unnecessary.
+  2. **Match Line Length to Shot Duration**: Break spoken scripts into per-shot or per-scene segments and verify the synthesized audio duration fits within the visual clip's length before assembly.
+  3. **Prepare Visuals for Lip-Sync**: When lip-syncing a shot, frame the subject with a clear, unobstructed view of the face and mouth, steady lighting, and natural head motion.
+  4. **Generate and Organize Audio**: Synthesize each voice segment with consistent voice selection and pacing, save the audio files in the project workspace, and align them with their matching visual clips.
+
+  ## Rules & Constraints
+  - Keep the same voice identity for each recurring speaker throughout the project.
+  - Never force a long spoken line into a shorter video clip; trim the line or extend the visual coverage to match the audio duration.
+  - Exclude burned-in subtitles or on-screen text during video generation; add captions in the timeline editor if needed.

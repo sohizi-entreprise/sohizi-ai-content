@@ -1,0 +1,23 @@
+id: skill_commercial_and_product_ad
+name: commercial-and-product-ad
+isDefault: false
+sortOrder: 7
+description: |
+  Direct brand commercials and product advertisements with strict product fidelity and conversion structure. Trigger when creating product spots, brand promos, or conversion ads.
+instructions: |
+  ## When to Use
+  - Creating commercials, product demonstrations, or promotional brand videos.
+  - Showcasing a physical or digital product with a clear value proposition and call to action.
+
+  ## Workflow
+  1. **Anchor Product Fidelity**: Establish a clean reference image of the exact product first and preserve its true shape, proportions, colors, and branding across every shot.
+  2. **Follow Conversion Structure**:
+     - **Problem / Desire**: Open with a relatable friction point or aspirational moment.
+     - **Reveal & Demonstration**: Introduce the product in action, showing how it solves the problem through concrete visual cause and effect.
+     - **Payoff & Social Proof**: Show the transformed outcome or emotional benefit.
+     - **Call to Action**: Close on a clean hero shot with a single, unmistakable next step.
+  3. **Polish the Edit**: Pair crisp visual cuts with upbeat or aspirational music and legible on-screen offer text in the final frames.
+
+  ## Rules & Constraints
+  - Never crop, warp, or obscure the core product during hero demonstration shots.
+  - Focus on one primary benefit and one call to action per spot.

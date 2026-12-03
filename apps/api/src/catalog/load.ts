@@ -4,6 +4,7 @@ import type { ModelBasePricing } from "@/type"
 import { loadCommands, type CatalogCommand } from "./commands"
 import { loadPreferences, type CatalogPreference } from "./preferences"
 import { loadPresets, type CatalogPreset } from "./presets"
+import { loadSkills, type CatalogSkill } from "./skills"
 
 export type CatalogCategory = {
   id: string
@@ -106,6 +107,7 @@ export type Catalog = {
   vendors: CatalogVendor[]
   presets: CatalogPreset[]
   commands: CatalogCommand[]
+  skills?: CatalogSkill[]
   preferences?: CatalogPreference[]
 }
 
@@ -352,6 +354,7 @@ export const loadCatalog = async (
     vendors: [],
     presets: [],
     commands: [],
+    skills: [],
     preferences: [],
   }
 
@@ -412,6 +415,12 @@ export const loadCatalog = async (
 
   try {
     catalog.commands = await loadCommands(join(catalogDir, "commands.yaml"))
+  } catch (error) {
+    errors.push(error instanceof Error ? error.message : String(error))
+  }
+
+  try {
+    catalog.skills = await loadSkills(join(catalogDir, "skills"))
   } catch (error) {
     errors.push(error instanceof Error ? error.message : String(error))
   }

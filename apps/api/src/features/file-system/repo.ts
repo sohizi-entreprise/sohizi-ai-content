@@ -874,7 +874,9 @@ export const createFileWithContentAtPosition = async (
     const provisionalPosition = getNextPositionFromSiblings(siblings)
     const path = await resolveChildPath(tx, projectId, data.parentId, name)
     const metadata =
-      kind.type === fileType.SKILL ? DEFAULT_SKILL_METADATA : undefined
+      kind.type === fileType.SKILL
+        ? { ...DEFAULT_SKILL_METADATA, ...data.metadata }
+        : data.metadata
     const file = await tx
       .insert(fileNodes)
       .values({

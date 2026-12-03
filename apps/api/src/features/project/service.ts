@@ -8,6 +8,7 @@ import modelsTracker from "@/catalog/models-tracker"
 import { buildProjectBriefContent, getPresets } from "@/catalog/presets"
 import {
   ESTIMATE_OVERBOOKING_FACTOR,
+  InsufficientCreditsError,
   billingService,
   calculateTextCredits,
   withBillingStream,
@@ -17,6 +18,7 @@ import { createBillableLlmClient } from "../ai/agent/utils/llm-client"
 import { streamEvents } from "../ai/agent/utils/llm-response"
 import * as chatService from "../chat/service"
 import { getResolvedTextModel } from "../models/repo"
+import { getRandomFallbackIdea } from "./fallback-ideas"
 import { getProjectModelPreferences } from "./model-preferences"
 import {
   createInputProjectSchema,
@@ -214,6 +216,7 @@ export async function* streamProjectIdea(params: {
       option.value === selectedFormatValue ||
       option.label.toLowerCase() === selectedFormatValue?.toLowerCase(),
   )
+  const fallbackFormat = resolvedFormatOption?.value ?? selectedFormatValue
 
   const presetDirectives: Array<{
     label: string
@@ -256,33 +259,48 @@ export async function* streamProjectIdea(params: {
     formatModifier: resolvedFormatOption?.promptModifier,
     presetDirectives,
   })
+  const streamInput = {
+    messages,
+    estimatedInputTokens: estimateInputTokens(messages, 1.15),
+    estimatedOutputTokens: 160,
+    stream: true as const,
+    disableTools: true,
+    telemetryFunctionId: "generate-project-idea",
+  }
+
+  const [estimatedCredits, balance] = await Promise.all([
+    client.estimateCost(streamInput),
+    billingService.getBalance(organizationId),
+  ])
 
   yield sse({
     event: "ready",
     data: { event: "ready" },
   })
 
+  if (balance < BigInt(estimatedCredits)) {
+    yield sse({
+      event: "delta",
+      data: { text: getRandomFallbackIdea(fallbackFormat) },
+    })
+    yield sse({
+      event: "done",
+      data: { event: "done" },
+    })
+    return
+  }
+
   try {
     let streamError: string | null = null
-    for await (const chunk of billedStream(
-      {
-        messages,
-        estimatedInputTokens: estimateInputTokens(messages, 1.15),
-        estimatedOutputTokens: 160,
-        stream: true,
-        disableTools: true,
-        telemetryFunctionId: "generate-project-idea",
+    for await (const chunk of billedStream(streamInput, {
+      organizationId,
+      userId,
+      signal: abortSignal,
+      metadata: {
+        runId: crypto.randomUUID(),
+        operation: "generate-project-idea",
       },
-      {
-        organizationId,
-        userId,
-        signal: abortSignal,
-        metadata: {
-          runId: crypto.randomUUID(),
-          operation: "generate-project-idea",
-        },
-      },
-    )) {
+    })) {
       if (chunk.type === streamEvents.textDelta) {
         yield sse({
           event: "delta",
@@ -312,6 +330,17 @@ export async function* streamProjectIdea(params: {
       data: { event: "done" },
     })
   } catch (err) {
+    if (err instanceof InsufficientCreditsError) {
+      yield sse({
+        event: "delta",
+        data: { text: getRandomFallbackIdea(fallbackFormat) },
+      })
+      yield sse({
+        event: "done",
+        data: { event: "done" },
+      })
+      return
+    }
     yield sse({
       event: "error",
       data: { error: getErrorMessage(err, "Failed to generate idea") },

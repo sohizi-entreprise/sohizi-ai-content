@@ -463,6 +463,13 @@
       "when": 1795283800000,
       "tag": "0065_better_auth_admin_impersonation",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1795370200000,
+      "tag": "0066_catalog_skills_and_default_project_skills",
+      "breakpoints": true
     }
   ]
 }

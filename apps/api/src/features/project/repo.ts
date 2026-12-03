@@ -14,11 +14,13 @@ import { createProjectSchema } from "./schema"
 import { z } from "zod"
 import { ORDER_GAP } from "../file-system/repo"
 import { fileType } from "../file-system/constants"
+import { serializeSkillDocument } from "../file-system/skill-document"
 import {
   joinLtree,
   normalizeFileNodeName,
   serializeFileNode,
 } from "../file-system/utils"
+import { getDefaultCatalogSkills } from "@/catalog/skills"
 import { RepositoryError } from "../error"
 import { expireAssetsForProject } from "../media-engine/asset-retention"
 import { DatabaseError } from "pg"
@@ -462,17 +464,53 @@ async function createInitialFiles(
 
   const coreFolder = resp2[0]
 
-  await tx.insert(fileNodes).values({
-    name: "skills",
-    directory: true,
-    type: fileType.SKILL,
-    projectId: projectId,
-    parentId: coreFolder.id,
-    position: ORDER_GAP,
-    editable: false,
-    format: null,
-    path: joinLtree(coreFolder.path, "skills"),
-  })
+  const [skillsFolder] = await tx
+    .insert(fileNodes)
+    .values({
+      name: "skills",
+      directory: true,
+      type: fileType.SKILL,
+      projectId: projectId,
+      parentId: coreFolder.id,
+      position: ORDER_GAP,
+      editable: false,
+      format: null,
+      path: joinLtree(coreFolder.path, "skills"),
+    })
+    .returning()
+
+  const defaultSkills = await getDefaultCatalogSkills()
+  for (const [index, skill] of defaultSkills.entries()) {
+    const skillName = normalizeFileNodeName(skill.name, false)
+    const [skillFile] = await tx
+      .insert(fileNodes)
+      .values({
+        name: skillName,
+        directory: false,
+        projectId: projectId,
+        parentId: skillsFolder.id,
+        position: ORDER_GAP * (index + 1),
+        editable: true,
+        contentEditable: true,
+        type: fileType.SKILL,
+        format: "markdown",
+        path: joinLtree(skillsFolder.path, skillName),
+        metadata: {
+          status: "published",
+          visibility: "private",
+        },
+      })
+      .returning()
+
+    await tx.insert(fileNodeContents).values({
+      fileNodeId: skillFile.id,
+      projectId: projectId,
+      content: serializeSkillDocument({
+        description: skill.description,
+        instructions: skill.instructions,
+      }),
+    })
+  }
 
   const briefName = normalizeFileNodeName("brief", false)
   const [briefFile] = await tx

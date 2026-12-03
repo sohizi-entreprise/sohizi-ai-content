@@ -1,0 +1,20 @@
+id: skill_thumbnail_and_key_art
+name: thumbnail-and-key-art
+isDefault: false
+sortOrder: 11
+description: |
+  Design high-contrast video thumbnails, posters, and cover frames with strong focal hierarchy. Trigger when the user asks for a thumbnail, poster, cover art, or key visual.
+instructions: |
+  ## When to Use
+  - Generating YouTube thumbnails, vertical social cover frames, or film poster key art.
+  - Creating a single high-impact promotional still for a project.
+
+  ## Workflow
+  1. **Anchor to Project References**: Use the project's established character, product, and location reference images so the cover art matches the actual video.
+  2. **Simplify Composition to 2-3 Elements**: Focus the frame on one expressive foreground subject (clear eye contact or heightened emotion) and one unmistakable background context or object of intrigue.
+  3. **Maximize Contrast and Depth**: Separate the subject from the background using rim lighting, complementary color contrast, and shallow depth of field.
+  4. **Reserve Title Safe Space**: Leave clean negative space on one side or the top third of the frame so title typography can be added cleanly without covering faces.
+
+  ## Rules & Constraints
+  - Avoid cluttered multi-character scenes or tiny details that disappear at small mobile preview sizes.
+  - Generate clean artwork without AI-rendered text unless short, bold title lettering is explicitly requested.

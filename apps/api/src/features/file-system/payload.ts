@@ -33,6 +33,7 @@ export const fileCreationRequestSchema = z
     type: z.enum(FILE_TYPES).nullable().optional(),
     format: z.enum(FILE_FORMATS).nullable().optional(),
     editable: z.boolean().default(true),
+    metadata: z.record(z.string(), z.unknown()).optional(),
   })
   .superRefine((data, ctx) => {
     if (!data.directory && !data.type && !data.format) {

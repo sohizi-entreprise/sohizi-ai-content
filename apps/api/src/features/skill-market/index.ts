@@ -26,7 +26,7 @@ export const skillMarketRoutes = new Elysia()
         ({ params }) => skillMarketService.getMarketSkill(params.id),
         {
           params: z.object({
-            id: z.uuid(),
+            id: z.string().trim().min(1).max(100),
           }),
         },
       ),

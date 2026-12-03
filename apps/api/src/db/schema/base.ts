@@ -1353,6 +1353,21 @@ export const commands = pgTable(
   (table) => [uniqueIndex("commands_name_unique").on(table.name)],
 )
 
+export const skills = pgTable(
+  "skills",
+  {
+    id: varchar("id", { length: 100 }).primaryKey(),
+    name: varchar("name", { length: 50 }).notNull(),
+    description: text("description").notNull(),
+    instructions: text("instructions").notNull(),
+    isDefault: boolean("is_default").default(false).notNull(),
+    sortOrder: integer("sort_order").default(0).notNull(),
+    enabled: boolean("enabled").default(true).notNull(),
+    ...timestamps,
+  },
+  (table) => [uniqueIndex("skills_name_unique").on(table.name)],
+)
+
 export const assetVariants = pgTable(
   "asset_variants",
   {
@@ -1516,5 +1531,6 @@ export type ConversationAgentRun = typeof conversationAgentRuns.$inferSelect
 export type Preset = typeof presets.$inferSelect
 export type PresetOption = typeof presetOptions.$inferSelect
 export type Command = typeof commands.$inferSelect
+export type Skill = typeof skills.$inferSelect
 export type Feedback = typeof feedbacks.$inferSelect
 export type ModelPreference = typeof modelPreferences.$inferSelect

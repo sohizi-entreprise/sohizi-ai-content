@@ -1,0 +1,20 @@
+id: skill_deep_research_and_fact_checking
+name: deep-research-and-fact-checking
+isDefault: false
+sortOrder: 5
+description: |
+  Research and verify real-world facts, historical details, people, places, and products before scripting or generating media. Trigger when working on non-fiction, historical, brand, or real-world topics.
+instructions: |
+  ## When to Use
+  - Researching a real-world topic, event, person, brand, or location before writing a plan or script.
+  - Fact-checking claims, dates, statistics, or visual details in an existing draft.
+
+  ## Workflow
+  1. **Identify Verifiable Claims**: List all factual claims, dates, names, statistics, and real-world visual subjects required by the concept.
+  2. **Cross-Check Authoritative Sources**: Search live sources and read primary pages to confirm accuracy and gather concrete visual descriptions or reference imagery for real-world entities.
+  3. **Separate Fact from Interpretation**: Record verified facts alongside their source links in a research document, and flag any unverified or disputed claims.
+  4. **Ground Downstream Deliverables**: Pass verified facts into the script and real-world visual references into character, product, and location profiles.
+
+  ## Rules & Constraints
+  - Never invent statistics, quotes, historical dates, or source URLs.
+  - Explicitly state any creative liberties or assumptions when exact historical or factual details are unavailable.

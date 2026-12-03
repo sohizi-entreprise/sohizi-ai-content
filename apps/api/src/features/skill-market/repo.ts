@@ -5,14 +5,30 @@ import {
   fileNodes,
   skillCategories,
 } from "@/db/schema"
+import { getCatalogSkills, type CatalogSkill } from "@/catalog/skills"
 import { and, asc, eq, ilike, sql } from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
+import { z } from "zod"
 import { fileType } from "@/features/file-system/constants"
 import {
   parseSkillDocument,
   resolveSkillFileMetadata,
 } from "@/features/file-system/skill-document"
 import type { MarketCategory, MarketSkill } from "./types"
+
+const isUuid = (value: string) => z.uuid().safeParse(value).success
+
+const catalogSkillToMarketSkill = (skill: CatalogSkill): MarketSkill => ({
+  id: skill.id,
+  fileNodeId: null,
+  name: skill.name,
+  description: skill.description,
+  instructions: skill.instructions,
+  status: "published",
+  visibility: "public",
+  categoryIds: [],
+  categories: [],
+})
 
 const aggregateSkills = (
   rows: Array<{
@@ -79,9 +95,10 @@ export const listPublicCatalogSkills = async (options?: {
   categoryId?: string
 }): Promise<MarketSkill[]> => {
   const filters = [catalogBaseWhere]
+  const searchQuery = options?.q?.trim().toLowerCase()
 
-  if (options?.q?.trim()) {
-    filters.push(ilike(fileNodes.name, `%${options.q.trim()}%`))
+  if (searchQuery) {
+    filters.push(ilike(fileNodes.name, `%${searchQuery}%`))
   }
 
   if (options?.categoryId) {
@@ -94,36 +111,69 @@ export const listPublicCatalogSkills = async (options?: {
     )
   }
 
-  const rows = await db
-    .select({
-      id: fileNodes.id,
-      name: fileNodes.name,
-      content: fileNodeContents.content,
-      metadata: fileNodes.metadata,
-      categoryId: categories.id,
-      categoryName: categories.name,
-      categorySlug: categories.slug,
-      categoryType: categories.type,
-    })
-    .from(fileNodes)
-    .innerJoin(
-      fileNodeContents,
-      and(
-        eq(fileNodes.id, fileNodeContents.fileNodeId),
-        eq(fileNodes.projectId, fileNodeContents.projectId),
-      ),
-    )
-    .leftJoin(skillCategories, eq(fileNodes.id, skillCategories.fileNodeId))
-    .leftJoin(categories, eq(skillCategories.categoryId, categories.id))
-    .where(and(...filters))
-    .orderBy(asc(fileNodes.name))
+  const [catalogSkills, rows] = await Promise.all([
+    options?.categoryId ? Promise.resolve([]) : getCatalogSkills(),
+    db
+      .select({
+        id: fileNodes.id,
+        name: fileNodes.name,
+        content: fileNodeContents.content,
+        metadata: fileNodes.metadata,
+        categoryId: categories.id,
+        categoryName: categories.name,
+        categorySlug: categories.slug,
+        categoryType: categories.type,
+      })
+      .from(fileNodes)
+      .innerJoin(
+        fileNodeContents,
+        and(
+          eq(fileNodes.id, fileNodeContents.fileNodeId),
+          eq(fileNodes.projectId, fileNodeContents.projectId),
+        ),
+      )
+      .leftJoin(skillCategories, eq(fileNodes.id, skillCategories.fileNodeId))
+      .leftJoin(categories, eq(skillCategories.categoryId, categories.id))
+      .where(and(...filters))
+      .orderBy(asc(fileNodes.name)),
+  ])
 
-  return aggregateSkills(rows)
+  const filteredCatalog = (
+    searchQuery
+      ? catalogSkills.filter(
+          (skill) =>
+            skill.name.toLowerCase().includes(searchQuery) ||
+            skill.description.toLowerCase().includes(searchQuery),
+        )
+      : catalogSkills
+  ).map(catalogSkillToMarketSkill)
+
+  const seenNames = new Set(
+    filteredCatalog.map((skill) => skill.name.toLowerCase()),
+  )
+  const publicProjectSkills = aggregateSkills(rows).filter((skill) => {
+    const key = skill.name.toLowerCase()
+    if (seenNames.has(key)) return false
+    seenNames.add(key)
+    return true
+  })
+
+  return [...filteredCatalog, ...publicProjectSkills]
 }
 
 export const getPublicCatalogSkillById = async (
   id: string,
 ): Promise<MarketSkill | null> => {
+  const catalogSkills = await getCatalogSkills()
+  const catalogMatch = catalogSkills.find((skill) => skill.id === id)
+  if (catalogMatch) {
+    return catalogSkillToMarketSkill(catalogMatch)
+  }
+
+  if (!isUuid(id)) {
+    return null
+  }
+
   const rows = await db
     .select({
       id: fileNodes.id,

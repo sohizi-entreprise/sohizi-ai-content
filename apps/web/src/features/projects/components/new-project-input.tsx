@@ -320,7 +320,7 @@ export default function NewProjectInput() {
             type="button"
             onClick={handleSparkIdea}
             className={cn(
-              "inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-sm font-bold transition-colors duration-150 select-none",
+              "inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium transition-colors duration-150 select-none",
               isStreamingIdea
                 ? "border-primary/40 bg-primary/15 text-primary"
                 : "border-white/15 bg-white/[0.04] text-white hover:border-white/25 hover:bg-white/[0.08]",

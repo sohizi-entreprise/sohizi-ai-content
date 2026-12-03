@@ -7,7 +7,7 @@ export const marketListQuerySchema = z.object({
 
 export const installSkillSchema = z
   .object({
-    skillId: z.uuid(),
+    skillId: z.string().trim().min(1).max(100),
     mode: z.enum(["create", "replace", "rename"]).optional().default("create"),
     name: z.string().trim().min(1).max(50).optional(),
   })
