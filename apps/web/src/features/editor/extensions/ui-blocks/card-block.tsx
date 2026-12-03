@@ -322,14 +322,17 @@ function CardBlockView({
       <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
         <div
           contentEditable={false}
-          className="group/card-img relative aspect-3/4 w-full shrink-0 overflow-hidden rounded-2xl bg-muted/35 sm:w-40"
+          className={cn(
+            "group/card-img relative w-full shrink-0 overflow-hidden rounded-2xl bg-muted/35 sm:w-40",
+            !image && "aspect-3/4",
+          )}
         >
           {image ? (
             <>
               <img
                 src={image}
                 alt={title || "Card image"}
-                className="m-0! border-0! rounded-none! shadow-none! block h-full w-full object-cover"
+                className="m-0! border-0! rounded-none! shadow-none! block h-auto w-full object-contain"
               />
               {isEditable && (
                 <button

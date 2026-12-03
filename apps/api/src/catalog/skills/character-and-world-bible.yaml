@@ -11,14 +11,32 @@ instructions: |
 
   ## Workflow
   1. **Audit Existing Canon**: Inspect the project brief and existing files so new designs align with established genre, era, aspect ratio, and visual style.
-  2. **Define Fixed Visual Traits**: Write a concise profile for each recurring entity locking its invariant traits:
+  2. **Ensure Reference Image Exists**: Check whether the entity already has a verified reference sheet image in the project. If the image is missing, you MUST generate a single clean multi-angle reference sheet on a neutral background with even lighting (face close-up plus front, side, and full-body views for characters; key angles for locations and props) containing only the visual illustration of the entity with no text, labels, or written descriptions before completing the file.
+  3. **Define Fixed Visual Traits**: Lock the invariant visual traits for each recurring entity:
      - **Characters**: Age, physique, facial features, hair, signature wardrobe, color accents, and posture.
      - **Locations**: Architecture, layout, time of day, light sources, atmosphere, and surface textures.
      - **Props**: Shape, scale, materials, colors, and distinguishing wear or details.
-  3. **Generate Clean Reference Sheets**: For each recurring entity missing a visual anchor, generate a single clean multi-angle reference sheet on a neutral background with even lighting (face close-up plus front, side, and full-body views for characters; key angles for locations and props).
-  4. **Verify and Save Anchors**: Confirm the generated sheet has no text labels or conflicting details, save the asset in the project's assets folder, and link it inside the entity's profile document.
+  4. **Write the Reference Sheet File**: Create or update the entity document using the **Reference Sheet File Layout** below, always embedding the reference image.
+
+  ## Reference Sheet File Layout
+  Structure every entity reference sheet in this exact top-to-bottom order (choose the document formatting and UI blocks that best present each section):
+  1. **Header**: The entity name.
+  2. **Metadata**: Entity type (`Character`, `Location`, or `Prop`), and its one-line narrative or visual role in the project.
+  3. **Reference Sheet Visual**: The embedded reference sheet image (mandatory) and the views/angles locked by the sheet.
+  4. **Overview**: 1–2 sentences summarizing who or what the entity is and its screen presence.
+  5. **Fixed Visual Traits**:
+     - **Primary Appearance**: Age, physique, architecture, or overall form.
+     - **Signature Details**: Facial features, hair, layout, or distinguishing marks.
+     - **Wardrobe / Materials**: Exact clothing, fabrics, surface textures, and wear.
+     - **Colors & Lighting**: Dominant colors, accents, and lighting interaction.
+     - **Posture / Atmosphere**: Characteristic stance, movement, or environmental mood.
+  6. **Canonical Prompt Snippet**: A single reusable description of all fixed visual traits ready to copy verbatim into downstream image and video prompts.
+  7. **Continuity Rules**: What must always be preserved across shots and what visual drift risks or conflicting details to avoid.
 
   ## Rules & Constraints
-  - Always lock and save reference anchors before generating multi-shot sequences featuring those entities.
-  - Reuse identical wording for fixed physical and wardrobe traits across downstream prompts.
-  - When an entity permanently changes appearance (new outfit, aging, damage), create a separate reference anchor for that new state.
+  - **Image Must Always Be Present**: Never output or leave a reference sheet file without a real reference sheet image included in the **Reference Sheet Visual** section. If no image exists yet, generate it first—never use placeholder URLs or text-only profiles.
+  - **No Text Inside the Reference Sheet Image**: The reference sheet image MUST NOT contain any text, labels, titles, callouts, annotations, or entity descriptions. It must strictly and exclusively illustrate the entity itself.
+  - Keep the **Reference Sheet File Layout** section order consistent across every entity file in the project.
+  - Always lock reference sheets before generating multi-shot sequences featuring those entities.
+  - Reuse the exact **Canonical Prompt Snippet** wording for fixed physical and wardrobe traits across downstream prompts.
+  - When an entity permanently changes appearance (new outfit, aging, damage), create a separate reference sheet and image anchor for that new state.
