@@ -15,11 +15,7 @@ import {
   parseMediaBlock,
   serializeMediaBlock,
 } from "./markdown-utils"
-import type {
-  ImageFitMode,
-  MediaBlockData,
-  MediaBlockType,
-} from "./markdown-utils"
+import type { MediaBlockData, MediaBlockType } from "./markdown-utils"
 import type { ReactNodeViewProps } from "@tiptap/react"
 import type { DragEvent } from "react"
 import { cn } from "@/lib/utils"
@@ -275,7 +271,6 @@ function MediaBlockView({
   const mediaType = normalizeMediaType(node.attrs.type)
   const url = typeof node.attrs.url === "string" ? node.attrs.url : ""
   const alt = typeof node.attrs.alt === "string" ? node.attrs.alt : ""
-  const fit: ImageFitMode = normalizeImageFit(node.attrs.fit)
 
   const [urlInput, setUrlInput] = useState(url)
   const [isEditingUrl, setIsEditingUrl] = useState(false)
@@ -375,23 +370,6 @@ function MediaBlockView({
             </button>
           ))}
 
-          {mediaType !== "audio" && (
-            <>
-              <span className="mx-0.5 h-3 w-px bg-border" />
-              <select
-                aria-label="Image fit"
-                value={fit}
-                onChange={(e) =>
-                  updateAttributes({ fit: normalizeImageFit(e.target.value) })
-                }
-                className="cursor-pointer rounded bg-transparent px-1 py-0.5 text-[11px] text-muted-foreground hover:text-foreground focus:outline-none"
-              >
-                <option value="cover">Cover</option>
-                <option value="contain">Contain</option>
-              </select>
-            </>
-          )}
-
           {url && (
             <>
               <span className="mx-0.5 h-3 w-px bg-border" />
@@ -483,14 +461,11 @@ function MediaBlockView({
       >
         {url ? (
           mediaType === "image" ? (
-            <div className="aspect-4/3 w-full overflow-hidden rounded-xl border border-border bg-muted/20">
+            <div className="w-full overflow-hidden rounded-xl border border-border bg-muted/20">
               <img
                 src={url}
                 alt={alt || "Media"}
-                className={cn(
-                  "!m-0 !border-0 !rounded-none !shadow-none block h-full w-full",
-                  fit === "contain" ? "object-contain" : "object-cover",
-                )}
+                className="!m-0 !border-0 !rounded-none !shadow-none block h-auto w-full object-contain"
               />
             </div>
           ) : mediaType === "video" ? (
@@ -505,14 +480,11 @@ function MediaBlockView({
                 />
               </div>
             ) : (
-              <div className="aspect-4/3 w-full overflow-hidden rounded-xl border border-border bg-black">
+              <div className="w-full overflow-hidden rounded-xl border border-border bg-black">
                 <video
                   src={url}
                   controls
-                  className={cn(
-                    "h-full w-full",
-                    fit === "contain" ? "object-contain" : "object-cover",
-                  )}
+                  className="block h-auto w-full object-contain"
                 />
               </div>
             )

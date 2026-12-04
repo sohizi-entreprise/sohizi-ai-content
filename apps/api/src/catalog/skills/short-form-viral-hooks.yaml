@@ -1,0 +1,20 @@
+id: skill_short_form_viral_hooks
+name: short-form-viral-hooks
+isDefault: false
+sortOrder: 6
+description: |
+  Direct high-retention vertical short-form videos for TikTok, Reels, and Shorts. Trigger when creating vertical 9:16 social videos, hooks, or loopable short clips.
+instructions: |
+  ## When to Use
+  - Producing vertical (9:16) short-form videos for TikTok, Instagram Reels, or YouTube Shorts.
+  - Optimizing an idea or script for first-3-second hook retention and fast social pacing.
+
+  ## Workflow
+  1. **Lock the 0-3s Hook**: Start mid-action with an immediate visual contrast or surprise paired with a single punchy opening line. Skip slow introductions or logos.
+  2. **Pace for Retention**: Change shot scale, angle, or visual stimulus every 2-4 seconds so the frame never stagnates.
+  3. **Frame for Vertical Safe Zones**: Keep key subjects and faces centered in the middle two-thirds of the 9:16 frame, avoiding the bottom caption zone and right-side platform icons.
+  4. **Sync Dynamic Captions & Loop**: Add synchronized spoken captions in the lower-middle safe zone and end on a visual or verbal beat that loops cleanly back into the opening frame.
+
+  ## Rules & Constraints
+  - Keep total runtime tight (typically 15-60 seconds) with zero filler beats.
+  - Ensure the core visual story is understandable even when watched muted.

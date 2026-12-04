@@ -83,7 +83,7 @@ export async function executeReadFile(
   if (!response.ok || !response.data) {
     return failure(response.error ?? "Failed to read file content")
   }
-  return success(formatFileContent(response.data))
+  return success(formatFileContent(response.data, file.name))
 }
 
 export async function executeDescribeFile(
@@ -410,7 +410,10 @@ export async function executeRenameFile(
   return success(`Renamed ${data.body.filePath} successfully.`, [refresh(file)])
 }
 
-function formatFileContent(data: FileContentPayload): string {
+function formatFileContent(
+  data: FileContentPayload,
+  fileName?: string,
+): string {
   switch (data.type) {
     case "markdown":
       return data.data
@@ -421,8 +424,10 @@ function formatFileContent(data: FileContentPayload): string {
       const payload = {
         type: data.data.type,
         assetId: data.data.id,
+        fileName: fileName || data.data.name,
         url: data.data.url,
         source: data.data.source,
+        ...(data.data.metadata ? { metadata: data.data.metadata } : {}),
       }
       const message = `This is an asset. Here is its details:\n ${JSON.stringify(payload, null, 2)}`
       return message

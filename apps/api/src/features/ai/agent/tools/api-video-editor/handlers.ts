@@ -39,11 +39,56 @@ import {
   clipPropertiesSchemaByType,
   type VideoClipProperties,
   type VideoEditorChange,
+  type VideoTrackType,
 } from "@/type"
 import { toJSONSchema } from "zod"
 import type { ToolExecutionOptions, ToolResult } from "../tool-definition"
 import { failure, success } from "../utils"
 import type { ApiVideoEditorRequest } from "./schema"
+
+function validateClipProperties(
+  clipType: VideoTrackType,
+  properties: Record<string, unknown>,
+  contextLabel = "clip",
+): { ok: true; data: VideoClipProperties } | { ok: false; error: string } {
+  const schema = clipPropertiesSchemaByType[clipType]
+  if (!schema) {
+    return {
+      ok: false,
+      error: `Unknown clip type "${clipType}".`,
+    }
+  }
+
+  const parsed = schema.safeParse(properties)
+  if (parsed.success) {
+    return { ok: true, data: parsed.data as VideoClipProperties }
+  }
+
+  const issues = parsed.error.issues
+    .map((issue) => {
+      const path =
+        issue.path.length > 0
+          ? `properties.${issue.path.join(".")}: `
+          : "properties: "
+      return `${path}${issue.message}`
+    })
+    .join("; ")
+
+  const isMediaClip =
+    clipType === "video" || clipType === "audio" || clipType === "image"
+  const passedAssetIdOrPath =
+    isMediaClip &&
+    ("assetId" in properties || "filePath" in properties) &&
+    (typeof properties.url !== "string" || !properties.url.trim())
+  const hint = passedAssetIdOrPath
+    ? ' Pass "url" and "fileName" directly in properties (from GET /files/read), not "assetId" or "filePath".'
+    : ` Call GET /video-editor/clips/schema with clipType="${clipType}" to inspect required properties.`
+
+  return {
+    ok: false,
+    error: `Invalid ${clipType} properties for ${contextLabel} — ${issues}.${hint}`,
+  }
+}
 
 type RequestFor<Endpoint extends ApiVideoEditorRequest["endpoint"]> = Extract<
   ApiVideoEditorRequest,
@@ -397,6 +442,15 @@ export async function executeAddClip(
     return failure("endFrame must be greater than startFrame.")
   }
 
+  const validatedProps = validateClipProperties(
+    data.body.type,
+    data.body.properties,
+    "add_clip",
+  )
+  if (!validatedProps.ok) {
+    return failure(validatedProps.error)
+  }
+
   const clip = await repo.createClip({
     trackId: data.body.trackId,
     compositionId: track.compositionId,
@@ -405,7 +459,7 @@ export async function executeAddClip(
     endFrame: data.body.endFrame,
     sourceStartFrame: data.body.sourceStartFrame,
     sourceDurationInFrames: data.body.sourceDurationInFrames,
-    properties: data.body.properties as VideoClipProperties,
+    properties: validatedProps.data,
   })
   return {
     ...success(
@@ -424,7 +478,8 @@ export async function executeUpdateClip(
   if (
     patch.trackId !== undefined ||
     patch.startFrame !== undefined ||
-    patch.endFrame !== undefined
+    patch.endFrame !== undefined ||
+    patch.properties !== undefined
   ) {
     const existingClip = await repo.getClipById?.(clipId)
     if (existingClip) {
@@ -446,6 +501,21 @@ export async function executeUpdateClip(
             `Cannot move a "${existingClip.type}" clip to a "${targetTrack.type}" track. Clip type must match track type.`,
           )
         }
+      }
+      if (patch.properties !== undefined) {
+        const mergedProps = {
+          ...(existingClip.properties as Record<string, unknown>),
+          ...patch.properties,
+        }
+        const validatedProps = validateClipProperties(
+          existingClip.type,
+          mergedProps,
+          `update_clip (${clipId})`,
+        )
+        if (!validatedProps.ok) {
+          return failure(validatedProps.error)
+        }
+        patch.properties = validatedProps.data as Record<string, unknown>
       }
     }
   }
@@ -838,6 +908,14 @@ export async function executeBatch(
             `Cannot add a "${op.data.type}" clip to a "${targetTrack.type}" track in batch. Clip type must match track type.`,
           )
         }
+        const validatedProps = validateClipProperties(
+          op.data.type,
+          op.data.properties,
+          "batch add_clip",
+        )
+        if (!validatedProps.ok) {
+          return failure(validatedProps.error)
+        }
         const clip = await repo.createClip({
           trackId: op.data.trackId,
           compositionId: composition.id,
@@ -846,42 +924,59 @@ export async function executeBatch(
           endFrame: op.data.endFrame,
           sourceStartFrame: op.data.sourceStartFrame,
           sourceDurationInFrames: op.data.sourceDurationInFrames,
-          properties: op.data.properties as VideoClipProperties,
+          properties: validatedProps.data,
         })
         changes.push({ type: "add_clip", clip })
         break
       }
       case "update_clip": {
+        const patch = { ...op.patch }
         if (
-          op.patch.trackId !== undefined ||
-          op.patch.startFrame !== undefined ||
-          op.patch.endFrame !== undefined
+          patch.trackId !== undefined ||
+          patch.startFrame !== undefined ||
+          patch.endFrame !== undefined ||
+          patch.properties !== undefined
         ) {
           const existingClip = await repo.getClipById?.(op.clipId)
           if (existingClip) {
-            const nextStart = op.patch.startFrame ?? existingClip.startFrame
-            const nextEnd = op.patch.endFrame ?? existingClip.endFrame
+            const nextStart = patch.startFrame ?? existingClip.startFrame
+            const nextEnd = patch.endFrame ?? existingClip.endFrame
             if (nextEnd <= nextStart) {
               return failure(
                 "endFrame must be greater than startFrame in batch update_clip.",
               )
             }
             if (
-              op.patch.trackId !== undefined &&
-              op.patch.trackId !== existingClip.trackId
+              patch.trackId !== undefined &&
+              patch.trackId !== existingClip.trackId
             ) {
               const targetTrack =
-                knownTracks.get(op.patch.trackId) ??
-                (await repo.getTrackById?.(op.patch.trackId))
+                knownTracks.get(patch.trackId) ??
+                (await repo.getTrackById?.(patch.trackId))
               if (targetTrack && targetTrack.type !== existingClip.type) {
                 return failure(
                   `Cannot move a "${existingClip.type}" clip to a "${targetTrack.type}" track in batch. Clip type must match track type.`,
                 )
               }
             }
+            if (patch.properties !== undefined) {
+              const mergedProps = {
+                ...(existingClip.properties as Record<string, unknown>),
+                ...patch.properties,
+              }
+              const validatedProps = validateClipProperties(
+                existingClip.type,
+                mergedProps,
+                `batch update_clip (${op.clipId})`,
+              )
+              if (!validatedProps.ok) {
+                return failure(validatedProps.error)
+              }
+              patch.properties = validatedProps.data as Record<string, unknown>
+            }
           }
         }
-        const updated = await repo.updateClip(op.clipId, op.patch)
+        const updated = await repo.updateClip(op.clipId, patch)
         if (!updated) return failure(`Clip ${op.clipId} not found in batch.`)
         changes.push({ type: "update_clip", clip: updated })
         break
@@ -907,5 +1002,7 @@ function getClipLabel(clip: VideoClip): string {
     const text = String(props.text ?? "")
     return `"${text.length > 30 ? text.slice(0, 30) + "…" : text}"`
   }
-  return String(props.fileName ?? "unknown")
+  const fileName = String(props.fileName ?? "unknown")
+  const hasUrl = typeof props.url === "string" && props.url.trim().length > 0
+  return hasUrl ? fileName : `${fileName} [MISSING url]`
 }

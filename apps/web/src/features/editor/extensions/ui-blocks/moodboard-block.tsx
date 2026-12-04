@@ -194,7 +194,6 @@ function MoodboardBlockView({
   const columns: MoodboardColumns = normalizeMoodboardColumns(
     node.attrs.columns,
   )
-  const fit: ImageFitMode = normalizeImageFit(node.attrs.fit)
   const parsedItems = normalizeMoodboardItems(node.attrs.items)
   const items =
     parsedItems.length > 0 ? parsedItems : createDefaultMoodboardItems()
@@ -319,18 +318,6 @@ function MoodboardBlockView({
                 ))}
               </select>
               <span className="mx-0.5 h-3 w-px bg-border" />
-              <select
-                aria-label="Moodboard image fit"
-                value={fit}
-                onChange={(e) =>
-                  updateAttributes({ fit: normalizeImageFit(e.target.value) })
-                }
-                className="cursor-pointer rounded bg-transparent px-1 py-0.5 text-[11px] text-muted-foreground hover:text-foreground focus:outline-none"
-              >
-                <option value="cover">Cover</option>
-                <option value="contain">Contain</option>
-              </select>
-              <span className="mx-0.5 h-3 w-px bg-border" />
               <button
                 type="button"
                 onClick={addItem}
@@ -363,17 +350,17 @@ function MoodboardBlockView({
         {items.map((item, index) => (
           <div
             key={index}
-            className="group/mb relative aspect-4/3 w-full overflow-hidden rounded-2xl border border-border/60 bg-muted/20"
+            className={cn(
+              "group/mb relative w-full overflow-hidden rounded-2xl border border-border/60 bg-muted/20",
+              !item.url && "aspect-4/3",
+            )}
           >
             {item.url ? (
-              <div className="relative h-full w-full overflow-hidden">
+              <div className="relative w-full overflow-hidden">
                 <img
                   src={item.url}
                   alt={item.caption || `Moodboard item ${index + 1}`}
-                  className={cn(
-                    "!m-0 !border-0 !rounded-none !shadow-none block h-full w-full",
-                    fit === "contain" ? "object-contain" : "object-cover",
-                  )}
+                  className="!m-0 !border-0 !rounded-none !shadow-none block h-auto w-full object-contain"
                 />
 
                 {/* Hover overlay for caption and replace/remove actions */}

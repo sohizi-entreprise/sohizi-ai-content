@@ -102,6 +102,9 @@ export const installSkill = async (
     if (!updated) {
       throw new InternalServerError("Failed to replace skill")
     }
+    await fileSystemRepo.updateSkill(projectId, existingByCatalogName.id, {
+      status: "published",
+    })
 
     return {
       fileNodeId: existingByCatalogName.id,
@@ -135,6 +138,10 @@ async function createSkillFile(
         type: "skill",
         format: "markdown",
         editable: true,
+        metadata: {
+          status: "published",
+          visibility: "private",
+        },
       },
       {
         content: "",

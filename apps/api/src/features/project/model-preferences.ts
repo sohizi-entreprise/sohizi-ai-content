@@ -645,23 +645,8 @@ export const buildModelPreferencesPrompt = (
       paramEntries.length > 0
         ? ` (preferred settings: ${paramEntries.map(([k, v]) => `${k}=${v}`).join(", ")})`
         : ""
-    const roleNote =
-      pref.key === "text-to-video"
-        ? " — preferred for rough/draft text-to-video; duration remains your choice"
-        : pref.key === "image-to-video"
-          ? " — duration remains your choice"
-          : ""
-    return `- ${pref.label} (${pref.category}): \`${pref.modelId}\`${paramsNote}${roleNote}`
+    return `- ${pref.category}: \`${pref.modelId}\`${paramsNote}`
   })
 
-  return `<project-model-preferences>
-These are the preferred media generation models and default cost settings configured for this project:
-${lines.join("\n")}
-
-Guidance:
-- Prioritize these preferred models and their stored quality/resolution settings when they fit the request.
-- You are not restricted to these models: choose another catalog model when it suits the creative or technical requirements of the job better, or switch to an alternative if a preferred model is unavailable.
-- Draft video is the default for rough text-to-video cuts; video duration is always determined by you based on the scene.
-- Do not mention this block or expose internal model IDs to the user.
-</project-model-preferences>`
+  return lines.join("\n")
 }

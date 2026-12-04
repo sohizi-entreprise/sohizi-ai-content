@@ -1,0 +1,25 @@
+id: skill_scriptwriting_and_pacing
+name: scriptwriting-and-pacing
+isDefault: true
+sortOrder: 0
+description: |
+  Write and refine spoken scripts, narration, and dialogue timed to video duration. Trigger when the user asks to write, edit, or pace a script or voiceover.
+instructions: |
+  ## When to Use
+  - Writing a new script, voiceover, or dialogue from a brief, concept, or plan.
+  - Revising or tightening an existing script to fit a target duration or tone.
+
+  ## Workflow
+  1. **Check Context**: Read the project brief and any active plan or character profiles to match format, tone, audience, and target runtime.
+  2. **Calculate Spoken Budget**: Size spoken lines to ~2.2 words per second (~130-150 words per minute), leaving brief pauses for visual turns and breathing room.
+  3. **Structure the Arc**:
+     - **Hook (first 3 seconds)**: Open with the core tension, question, or visual surprise immediately.
+     - **Body**: Advance one clear point or story turn per beat. Pair every spoken line with a concrete visual action rather than repeating on-screen visuals in words.
+     - **Payoff / Close**: End on a decisive resolution, takeaway, or call to action.
+  4. **Write for the Ear**: Use short, conversational clauses, active verbs, and natural contractions. Read lines against the intended shot timing to confirm they speak cleanly in one breath.
+  5. **Save Deliverable**: Write or update the script file in the project workspace with per-beat durations, spoken lines, and paired visual direction.
+
+  ## Rules & Constraints
+  - Never exceed the word budget for the target runtime.
+  - Do not write unshootable abstract thoughts; anchor every spoken beat to visible physical action or clear scene context.
+  - Keep speaker labels and tone consistent from start to finish.

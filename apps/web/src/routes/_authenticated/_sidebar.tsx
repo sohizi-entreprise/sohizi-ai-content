@@ -72,14 +72,33 @@ function RouteComponent() {
                 to={to}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                  "group relative isolate flex items-center gap-3 overflow-hidden rounded-xl px-3 py-2.5 text-sm font-medium outline-none transition-[color,background-color,box-shadow] duration-200 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                   active
-                    ? "bg-primary/10 text-primary"
+                    ? "bg-primary/12 font-semibold text-primary shadow-[inset_0_0_0_0.5px_rgba(255,255,255,0.28),0_0_16px_-8px_var(--primary),0_10px_18px_-14px_rgba(0,0,0,0.9)] backdrop-blur-md backdrop-saturate-150"
                     : "text-muted-foreground hover:bg-card hover:text-foreground",
                 )}
               >
-                <Icon className="size-4" aria-hidden="true" />
-                {label}
+                {active ? (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 rounded-xl bg-[linear-gradient(135deg,rgba(255,255,255,0.45)_0%,transparent_20%,transparent_80%,rgba(255,255,255,0.28)_100%)] p-[0.5px] [mask:linear-gradient(#000_0_0)_content-box_exclude,linear-gradient(#000_0_0)]"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 top-0 h-3/5 bg-[radial-gradient(120%_100%_at_50%_0%,rgba(255,255,255,0.34),transparent_70%)]"
+                    />
+                  </>
+                ) : null}
+                <Icon className="relative size-4" aria-hidden="true" />
+                <span
+                  className={cn(
+                    "relative",
+                    active && "[text-shadow:0_1px_1px_rgba(0,0,0,0.35)]",
+                  )}
+                >
+                  {label}
+                </span>
               </Link>
             )
           })}

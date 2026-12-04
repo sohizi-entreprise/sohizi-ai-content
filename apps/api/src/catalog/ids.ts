@@ -14,3 +14,5 @@ export const presetIdFromKey = (key: string) => `preset_${key}`
 
 export const presetOptionIdFromKeyValue = (key: string, value: string) =>
   `preset_option_${key}_${slugPart(value)}`
+
+export const skillIdFromName = (name: string) => `skill_${slugPart(name)}`

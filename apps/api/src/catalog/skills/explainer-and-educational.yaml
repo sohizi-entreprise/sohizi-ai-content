@@ -1,0 +1,20 @@
+id: skill_explainer_and_educational
+name: explainer-and-educational
+isDefault: false
+sortOrder: 9
+description: |
+  Turn complex concepts into clear visual explainers and tutorials using analogies and progressive steps. Trigger when creating educational videos, how-to guides, or concept explainers.
+instructions: |
+  ## When to Use
+  - Explaining technical, scientific, business, or educational concepts to an audience.
+  - Creating step-by-step tutorials or visual breakdowns.
+
+  ## Workflow
+  1. **Start Concrete, Then Generalize**: Anchor the opening in a familiar everyday example or question before introducing technical terms.
+  2. **One Idea Per Scene**: Break the explanation into a sequential chain where each scene builds on the previous one without skipping logical steps.
+  3. **Show Cause and Effect Visually**: Translate abstract mechanisms into visible physical analogies, before-and-after comparisons, or side-by-side contrasts.
+  4. **Reinforce Key Terms**: Place concise on-screen text labels only when introducing a core term, number, or takeaway so viewers are never reading one thing while hearing another.
+
+  ## Rules & Constraints
+  - Define every specialized term the moment it is introduced.
+  - Keep on-screen text to 3-6 words per callout so it reinforces rather than competes with the voiceover.

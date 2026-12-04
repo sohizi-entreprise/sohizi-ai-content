@@ -1,0 +1,22 @@
+id: skill_music_video_and_montage
+name: music-video-and-montage
+isDefault: false
+sortOrder: 10
+description: |
+  Direct rhythm-driven music videos, trailers, and kinetic montages synced to musical structure. Trigger when creating music videos, sizzle reels, trailers, or beat-synced sequences.
+instructions: |
+  ## When to Use
+  - Producing music videos, film trailers, hype reels, or rhythm-driven visual montages.
+  - Designing multi-shot sequences driven primarily by musical sections and tempo.
+
+  ## Workflow
+  1. **Map the Musical Architecture**: Break the audio track into structural sections (Intro, Verse, Pre-Chorus, Chorus/Drop, Bridge, Outro) with exact timestamps and energy levels.
+  2. **Alternate Visual Threads**: Intercut between two complementary visual layers—such as a recurring performance anchor and a progressing narrative or thematic world.
+  3. **Match Visual Intensity to Energy**:
+     - **Intros / Verses**: Longer takes, atmospheric lighting, and deliberate camera movement.
+     - **Chorus / Drops**: Faster cuts, dynamic camera motion, high-contrast lighting shifts, and kinetic physical action.
+  4. **Cut on Action and Beat**: Align shot transitions and speed ramps to downbeats, percussive hits, and mid-movement gestures.
+
+  ## Rules & Constraints
+  - Maintain strict character, wardrobe, and color palette continuity within each visual thread across rapid cuts.
+  - Vary shot scale significantly between adjacent cuts to maximize rhythmic impact.

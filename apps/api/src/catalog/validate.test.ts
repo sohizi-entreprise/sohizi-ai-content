@@ -204,6 +204,40 @@ describe("validateCatalog", () => {
       ),
     ).toBe(true)
   })
+
+  it("rejects duplicate skill ids and duplicate skill names", () => {
+    const errors = validateCatalog(
+      catalog({
+        skills: [
+          {
+            id: "skill_one",
+            name: "scriptwriting-and-pacing",
+            description: "Write scripts.",
+            instructions: "## Workflow\n1. Write.",
+            isDefault: true,
+            sortOrder: 0,
+          },
+          {
+            id: "skill_one",
+            name: "Scriptwriting-And-Pacing",
+            description: "Duplicate.",
+            instructions: "## Workflow\n1. Write.",
+            isDefault: false,
+            sortOrder: 1,
+          },
+        ],
+      }),
+    )
+
+    expect(
+      errors.some((error) => error.includes('duplicate skill id "skill_one"')),
+    ).toBe(true)
+    expect(
+      errors.some((error) =>
+        error.includes('duplicate skill name "Scriptwriting-And-Pacing"'),
+      ),
+    ).toBe(true)
+  })
 })
 
 describe("validateTrackedModels", () => {

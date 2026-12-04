@@ -53,7 +53,7 @@ Execute strictly in this order: **1. World -> 2. Full Text -> 3. References -> 4
 - If an anchor is flawed, fix the anchor—do not patch around it in shot prompts.
 
 ### 4. Generate and Attach Shot Images Batch by Batch (Scene by Scene)
-- Work batch by batch (scene by scene): generate all shot images for the current scene within the concurrency limit, save the assets, and attach their URLs to the shots' \`image\` fields in the storyboard file before moving on to the next scene. Do not pause for user confirmation between scenes.
+- Work batch by batch (scene by scene): generate all shot images for the current scene within the concurrency limit and attach their URLs to the shots' \`image\` fields in the storyboard file before moving on to the next scene. Do not pause for user confirmation between scenes.
 - Build each prompt from the shot (\`action\`, \`shotType\`, \`camera\`), scene (\`environment\`, \`lighting\`), and world bible. If a generated image improves a shot, update the shot text to match.
 - Strictly avoid regenerating the same shot image more than once if a generation fails or produces a malformed image, as repeated retries hurt the project's image budget. If a single retry from the original references fails, skip it and continue.
 

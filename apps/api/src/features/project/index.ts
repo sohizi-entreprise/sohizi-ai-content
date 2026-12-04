@@ -12,6 +12,7 @@ import {
   createProjectSchema,
   createTemplateSchema,
   estimateModelPreferenceSchema,
+  generateProjectIdeaSchema,
   updateModelPreferenceSchema,
   updateProjectSchema,
 } from "./schema"
@@ -61,10 +62,30 @@ export const projectRoutes = new Elysia({ prefix: "/projects" })
   )
   .use(authMiddleware)
   .post(
-    "",
-    ({ body, session }) => {
+    "/generate-idea",
+    async function* ({ body, request, session, set, user }) {
       const organizationId = requireActiveOrganization(session)
-      return projectService.startProject(body, organizationId)
+      set.headers["Content-Type"] = "text/event-stream"
+      set.headers["Cache-Control"] = "no-cache"
+      set.headers["Connection"] = "keep-alive"
+      set.headers["X-Accel-Buffering"] = "no"
+
+      yield* projectService.streamProjectIdea({
+        data: body,
+        organizationId,
+        userId: user.id,
+        abortSignal: request.signal,
+      })
+    },
+    {
+      body: generateProjectIdeaSchema,
+    },
+  )
+  .post(
+    "",
+    ({ body, session, user }) => {
+      const organizationId = requireActiveOrganization(session)
+      return projectService.startProject(body, organizationId, user.id)
     },
     {
       body: createProjectSchema,

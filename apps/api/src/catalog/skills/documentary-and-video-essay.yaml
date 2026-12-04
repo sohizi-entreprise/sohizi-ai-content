@@ -1,0 +1,20 @@
+id: skill_documentary_and_video_essay
+name: documentary-and-video-essay
+isDefault: false
+sortOrder: 8
+description: |
+  Direct cinematic documentaries and video essays with chaptered storytelling, archival motion, and split edits. Trigger when producing documentaries, historical pieces, or analytical video essays.
+instructions: |
+  ## When to Use
+  - Producing documentary stories, investigative pieces, biographies, or video essays.
+  - Combining narration, interviews, archival stills, and atmospheric B-roll.
+
+  ## Workflow
+  1. **Structure into Chapters**: Organize the narrative into clear thematic acts (Context, Investigation, Turning Point, Synthesis) introduced by concise chapter titles.
+  2. **Write Observational Narration**: Let visuals carry emotion while the narrator provides verified context, evidence, and connective insight without melodrama.
+  3. **Choreograph Stills and B-Roll**: Apply gentle camera pan or zoom motion to static archival or reference images so the frame stays alive, and introduce new subjects with clean lower-third labels.
+  4. **Weave Audio-Visual Split Edits**: Let incoming voiceover lead visual cuts slightly, or let narration trail over reaction and establishing shots for seamless flow.
+
+  ## Rules & Constraints
+  - Clearly distinguish documented facts from interpretation or speculation.
+  - Give weighty visual reveals 3-5 seconds of breathing room without narration wall-to-wall.

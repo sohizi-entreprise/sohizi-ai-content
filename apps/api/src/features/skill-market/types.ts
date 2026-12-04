@@ -7,7 +7,7 @@ export type MarketSkillCategory = {
 
 export type MarketSkill = {
   id: string
-  fileNodeId: string
+  fileNodeId: string | null
   name: string
   description: string
   instructions: string

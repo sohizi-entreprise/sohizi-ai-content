@@ -1,0 +1,20 @@
+id: skill_video_reference_breakdown
+name: video-reference-breakdown
+isDefault: false
+sortOrder: 4
+description: |
+  Deconstruct reference videos or links into a reusable style, pacing, and shot playbook. Trigger when the user shares a video or link to analyze, emulate, or break down.
+instructions: |
+  ## When to Use
+  - Analyzing a reference video or link to understand its hook, pacing, visual style, or storytelling structure.
+  - Extracting visual references and directorial rules from an existing video before creating a new project.
+
+  ## Workflow
+  1. **Extract Spoken & Structural Spine**: Transcribe or review the video's audio to map the hook timing, section durations, spoken cadence, and narrative turns.
+  2. **Capture Key Visual Frames**: Extract representative frames at major visual shifts, key character/subject appearances, and signature lighting setups.
+  3. **Analyze Directorial Craft**: Document the shot scale progression, camera movement patterns, average cut length, color palette, and sound design choices.
+  4. **Synthesize Reusable Rules**: Save a structured reference breakdown in the project workspace translating the findings into actionable rules for scripting, storyboarding, and editing.
+
+  ## Rules & Constraints
+  - Extract the underlying structural and visual principles rather than copying third-party dialogue or proprietary branding verbatim.
+  - Base all timing and visual notes on observed frames and transcripts, never on guesses.

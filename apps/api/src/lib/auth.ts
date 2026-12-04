@@ -10,7 +10,13 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle"
 import { admin, organization, emailOTP } from "better-auth/plugins"
 import { and, eq } from "drizzle-orm"
 import { db } from "@/db"
-import { account, user as userTable, verification } from "@/db/schema"
+import {
+  account,
+  member,
+  organization as organizationTable,
+  user as userTable,
+  verification,
+} from "@/db/schema"
 import { Resend } from "resend"
 import { prepareAccountDeletion } from "@/features/account/delete-account"
 import { acceptingUsers } from "@/features/launch-gate"
@@ -114,6 +120,107 @@ const consumePendingSignUpPasswordHash = async (
   const row = rows[0]
   if (!row || row.expiresAt < new Date()) return null
   return row.value
+}
+
+const buildOrganizationSlugBase = (name: string): string => {
+  const slug = name
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^\w\s-]/g, "")
+    .replace(/[\s_]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-+|-+$/g, "")
+  return slug || "studio"
+}
+
+export const ensureDefaultOrganizationForUser = async (user: {
+  id: string
+  name: string
+  email: string
+}): Promise<string> => {
+  const [existingMembership] = await db
+    .select({ organizationId: member.organizationId })
+    .from(member)
+    .where(eq(member.userId, user.id))
+    .limit(1)
+
+  if (existingMembership) {
+    return existingMembership.organizationId
+  }
+
+  const orgName =
+    user.name.trim() || user.email.split("@")[0]?.trim() || "My Studio"
+  const baseSlug = buildOrganizationSlugBase(orgName)
+
+  let createdOrgId: string | null = null
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const candidateSlug =
+      attempt === 0
+        ? baseSlug
+        : `${baseSlug}-${crypto.randomUUID().slice(0, 6)}`
+    const [existingSlug] = await db
+      .select({ id: organizationTable.id })
+      .from(organizationTable)
+      .where(eq(organizationTable.slug, candidateSlug))
+      .limit(1)
+    if (existingSlug) continue
+
+    const orgId = crypto.randomUUID()
+    try {
+      await db.transaction(async (tx) => {
+        await tx.insert(organizationTable).values({
+          id: orgId,
+          name: orgName,
+          slug: candidateSlug,
+          createdAt: new Date(),
+        })
+        await tx.insert(member).values({
+          id: crypto.randomUUID(),
+          organizationId: orgId,
+          userId: user.id,
+          role: "owner",
+          createdAt: new Date(),
+        })
+      })
+      createdOrgId = orgId
+      break
+    } catch {
+      // Retry with a random suffix if a concurrent request claimed the slug
+    }
+  }
+
+  if (!createdOrgId) {
+    const [fallbackMembership] = await db
+      .select({ organizationId: member.organizationId })
+      .from(member)
+      .where(eq(member.userId, user.id))
+      .limit(1)
+    if (fallbackMembership) {
+      return fallbackMembership.organizationId
+    }
+    throw new Error(`Failed to create default organization for user ${user.id}`)
+  }
+
+  try {
+    await fulfillUserGrantedCredits({
+      userId: user.id,
+      organizationId: createdOrgId,
+    })
+  } catch (error) {
+    captureUnexpectedError(error, {
+      service: "api",
+      feature: "promo_links",
+      action: "default_org_create_fulfill_credits",
+    })
+    console.error(
+      `[auth] Failed to fulfill granted credits for org ${createdOrgId}:`,
+      error,
+    )
+  }
+
+  return createdOrgId
 }
 
 export const auth = betterAuth({
@@ -261,31 +368,46 @@ export const auth = betterAuth({
             (await consumePendingSignUpPromoForEmail(user.email).catch(
               () => null,
             ))
-          if (!promoCode) return
-          try {
-            const claimed = await claimPromoLinkForUser({
-              userId: user.id,
-              email: user.email,
-              code: promoCode,
-            })
-            if (!claimed) {
-              logSentryWarning(
-                "Promo link was not claimed on user creation (already claimed, expired, or exhausted)",
-                {
-                  feature: "promo_links",
-                  user_id: user.id,
-                  promo_code: promoCode,
-                },
+          if (promoCode) {
+            try {
+              const claimed = await claimPromoLinkForUser({
+                userId: user.id,
+                email: user.email,
+                code: promoCode,
+              })
+              if (!claimed) {
+                logSentryWarning(
+                  "Promo link was not claimed on user creation (already claimed, expired, or exhausted)",
+                  {
+                    feature: "promo_links",
+                    user_id: user.id,
+                    promo_code: promoCode,
+                  },
+                )
+              }
+            } catch (error) {
+              captureUnexpectedError(error, {
+                service: "api",
+                feature: "promo_links",
+                action: "user_create_claim_promo",
+              })
+              console.error(
+                `[auth] Failed to claim promo link for user ${user.id}:`,
+                error,
               )
             }
+          }
+
+          try {
+            await ensureDefaultOrganizationForUser(user)
           } catch (error) {
             captureUnexpectedError(error, {
               service: "api",
-              feature: "promo_links",
-              action: "user_create_claim_promo",
+              feature: "auth",
+              action: "user_create_ensure_default_org",
             })
             console.error(
-              `[auth] Failed to claim promo link for user ${user.id}:`,
+              `[auth] Failed to create default organization for user ${user.id}:`,
               error,
             )
           }
@@ -294,6 +416,43 @@ export const auth = betterAuth({
     },
     session: {
       create: {
+        before: async (session) => {
+          if (
+            session.activeOrganizationId ||
+            (session as { impersonatedBy?: string | null }).impersonatedBy
+          ) {
+            return { data: session }
+          }
+
+          try {
+            const [existingUser] = await db
+              .select({
+                id: userTable.id,
+                name: userTable.name,
+                email: userTable.email,
+              })
+              .from(userTable)
+              .where(eq(userTable.id, session.userId))
+              .limit(1)
+            if (!existingUser) return { data: session }
+
+            const organizationId =
+              await ensureDefaultOrganizationForUser(existingUser)
+            return {
+              data: {
+                ...session,
+                activeOrganizationId: organizationId,
+              },
+            }
+          } catch (error) {
+            captureUnexpectedError(error, {
+              service: "api",
+              feature: "auth",
+              action: "session_create_ensure_default_org",
+            })
+            return { data: session }
+          }
+        },
         after: async (session, ctx) => {
           if ((session as { impersonatedBy?: string | null }).impersonatedBy) {
             return

@@ -10,7 +10,7 @@ export function SkillMarketCard({ skill }: SkillMarketCardProps) {
   const remainingCount = Math.max(0, skill.categories.length - 3)
 
   return (
-    <article className="group relative flex h-full min-h-[210px] cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border border-white/[0.07] bg-white/5 p-6 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-white/15 hover:bg-background/60">
+    <article className="group relative flex h-full min-h-[210px] cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border border-white/[0.07] bg-white/5 p-6 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-primary/30">
       <div className="relative z-10 space-y-4">
         {/* Minimalist architectural eyebrow */}
         {primaryCategory ? (

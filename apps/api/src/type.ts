@@ -385,27 +385,39 @@ export type VideoClipProperties =
   | CaptionClipProperties
 
 export const videoClipSchema = z.object({
-  url: z.string(),
-  fileName: z.string(),
+  url: z
+    .string()
+    .min(1)
+    .describe(
+      "Direct URL of the video asset (required; pass the asset url from GET /files/read, not assetId or filePath)",
+    ),
+  fileName: z
+    .string()
+    .min(1)
+    .describe("Display file name of the video clip (required)"),
   width: z.number().optional(),
   height: z.number().optional(),
   volume: z
     .number()
     .min(0)
     .max(1)
+    .default(1)
     .describe("Audio volume from 0 to 1 (default: 1)"),
   opacity: z
     .number()
     .min(0)
     .max(1)
+    .default(1)
     .describe("Opacity from 0 to 1 (default: 1)"),
   speed: z
     .number()
     .positive()
+    .default(1)
     .describe("Playback speed multiplier (default: 1)"),
   borderRadius: z
     .number()
     .min(0)
+    .default(0)
     .describe("Corner radius in pixels (default: 0)"),
   blur: z
     .number()
@@ -472,19 +484,29 @@ export const videoClipSchema = z.object({
     .positive()
     .optional()
     .describe("Height ratio relative to canvas from 0.04 to 2 (default: 1)"),
-}) satisfies z.ZodType<VideoMediaClipProperties>
+}) satisfies z.ZodType<VideoMediaClipProperties, unknown>
 
 export const audioClipSchema = z.object({
-  url: z.string(),
-  fileName: z.string(),
+  url: z
+    .string()
+    .min(1)
+    .describe(
+      "Direct URL of the audio asset (required; pass the asset url from GET /files/read, not assetId or filePath)",
+    ),
+  fileName: z
+    .string()
+    .min(1)
+    .describe("Display file name of the audio clip (required)"),
   volume: z
     .number()
     .min(0)
     .max(1)
+    .default(1)
     .describe("Audio volume from 0 to 1 (default: 1)"),
   speed: z
     .number()
     .positive()
+    .default(1)
     .describe("Playback speed multiplier (default: 1)"),
   fadeInFrames: z
     .number()
@@ -502,23 +524,35 @@ export const audioClipSchema = z.object({
     .describe(
       "Number of frames at the end of the clip to smoothly fade out audio volume (default: 0)",
     ),
-}) satisfies z.ZodType<AudioMediaClipProperties>
+}) satisfies z.ZodType<AudioMediaClipProperties, unknown>
 
 export const textClipSchema = z.object({
-  text: z.string(),
-  fontSize: z.number().positive().describe("Font size in pixels (default: 64)"),
-  color: z.string().describe("Hex or CSS color (default: '#ffffff')"),
-  fontFamily: z.string().describe("Font family name (default: 'Inter')"),
+  text: z.string().min(1).describe("Text content displayed by the clip"),
+  fontSize: z
+    .number()
+    .positive()
+    .default(64)
+    .describe("Font size in pixels (default: 64)"),
+  color: z
+    .string()
+    .default("#ffffff")
+    .describe("Hex or CSS color (default: '#ffffff')"),
+  fontFamily: z
+    .string()
+    .default("Inter")
+    .describe("Font family name (default: 'Inter')"),
   fontWeight: z
     .union([z.string(), z.number()])
+    .default("bold")
     .describe(
       "Font weight such as 'normal', 'bold', or numeric (default: 'bold')",
     ),
-  align: z.enum(["left", "center", "right"]),
+  align: z.enum(["left", "center", "right"]).default("center"),
   opacity: z
     .number()
     .min(0)
     .max(1)
+    .default(1)
     .describe("Opacity from 0 to 1 (default: 1)"),
   backgroundColor: z
     .string()
@@ -573,41 +607,60 @@ export const textClipSchema = z.object({
     .number()
     .min(0)
     .max(1)
+    .default(0.5)
     .describe("Horizontal center position ratio from 0 to 1 (default: 0.5)"),
   yRatio: z
     .number()
     .min(0)
     .max(1)
+    .default(0.85)
     .describe("Vertical center position ratio from 0 to 1 (default: 0.85)"),
   widthRatio: z
     .number()
     .positive()
+    .default(0.7)
     .describe("Width ratio relative to canvas (default: 0.7)"),
   heightRatio: z
     .number()
     .positive()
+    .default(0.18)
     .describe("Height ratio relative to canvas (default: 0.18)"),
-}) satisfies z.ZodType<TextClipProperties>
+}) satisfies z.ZodType<TextClipProperties, unknown>
 
 export const imageClipSchema = z.object({
-  url: z.string(),
-  fileName: z.string(),
+  url: z
+    .string()
+    .min(1)
+    .describe(
+      "Direct URL of the image asset (required; pass the asset url from GET /files/read, not assetId or filePath)",
+    ),
+  fileName: z
+    .string()
+    .min(1)
+    .describe("Display file name of the image clip (required)"),
   width: z.number().optional(),
   height: z.number().optional(),
   opacity: z
     .number()
     .min(0)
     .max(1)
+    .default(1)
     .describe("Opacity from 0 to 1 (default: 1)"),
   borderRadius: z
     .number()
     .min(0)
+    .default(0)
     .describe("Corner radius in pixels (default: 0)"),
-  blur: z.number().min(0).describe("Blur radius in pixels (default: 0)"),
+  blur: z
+    .number()
+    .min(0)
+    .default(0)
+    .describe("Blur radius in pixels (default: 0)"),
   brightness: z
     .number()
     .min(0)
     .max(200)
+    .default(100)
     .describe(
       "Brightness percentage from 0 to 200, where 100 is normal brightness and 0 is completely black (default: 100)",
     ),
@@ -651,24 +704,28 @@ export const imageClipSchema = z.object({
     .number()
     .min(0)
     .max(1)
+    .default(0.5)
     .describe("Horizontal center position ratio from 0 to 1 (default: 0.5)"),
   yRatio: z
     .number()
     .min(0)
     .max(1)
+    .default(0.5)
     .describe("Vertical center position ratio from 0 to 1 (default: 0.5)"),
   widthRatio: z
     .number()
     .positive()
+    .default(1)
     .describe("Width ratio relative to canvas from 0.05 to 2 (default: 1)"),
   heightRatio: z
     .number()
     .positive()
+    .default(1)
     .describe("Height ratio relative to canvas from 0.04 to 2 (default: 1)"),
-}) satisfies z.ZodType<ImageMediaClipProperties>
+}) satisfies z.ZodType<ImageMediaClipProperties, unknown>
 
 export const captionClipSchema = z.object({
-  text: z.string().describe("Full transcript text for the caption clip"),
+  text: z.string().min(1).describe("Full transcript text for the caption clip"),
   words: z
     .array(
       z.object({
@@ -679,7 +736,11 @@ export const captionClipSchema = z.object({
     )
     .optional()
     .describe("Word-level timing array in seconds"),
-  fontSize: z.number().positive().describe("Font size in pixels (default: 48)"),
+  fontSize: z
+    .number()
+    .positive()
+    .default(48)
+    .describe("Font size in pixels (default: 48)"),
   color: z
     .string()
     .optional()
@@ -737,7 +798,7 @@ export const captionClipSchema = z.object({
     .positive()
     .optional()
     .describe("Height ratio relative to canvas (default: 0.18)"),
-}) satisfies z.ZodType<CaptionClipProperties>
+}) satisfies z.ZodType<CaptionClipProperties, unknown>
 
 export const clipPropertiesSchemaByType = {
   video: videoClipSchema,

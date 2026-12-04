@@ -1,0 +1,20 @@
+id: skill_soundscape_and_music_scoring
+name: soundscape-and-music-scoring
+isDefault: false
+sortOrder: 3
+description: |
+  Score scenes with instrumental music and balance audio layers across the edit. Trigger when generating background music, designing a project's sonic mood, or mixing music with voiceover.
+instructions: |
+  ## When to Use
+  - Generating original background music or instrumental stems for a project.
+  - Planning music cues, transitions, and volume balance across a timeline.
+
+  ## Workflow
+  1. **Map Emotional Beats**: Identify the mood, tempo (BPM), and structural turns of the video (intro, build, climax, resolution).
+  2. **Specify Instrumental Prompts**: Prompt music with concrete genre, instrumentation, tempo, and mood descriptors. Request instrumental-only tracks whenever voiceover or dialogue will play over the music.
+  3. **Align to Structural Cuts**: Place music entries, drops, and transitions on major scene boundaries or emotional turns rather than mid-sentence.
+  4. **Balance the Mix**: Keep dialogue and voiceover clear in the foreground by lowering music volume during spoken segments and raising it during silent visual montages, intros, and outros with smooth fade-ins and fade-outs.
+
+  ## Rules & Constraints
+  - Never let lyrical vocals or dense midrange instrumentation compete with spoken dialogue.
+  - Always fade out background music cleanly at the end of the final scene rather than cutting abruptly.

@@ -1,7 +1,9 @@
 import { IconPlus } from "@tabler/icons-react"
+import { useInfiniteQuery } from "@tanstack/react-query"
 import { useShallow } from "zustand/react/shallow"
 import { useEffect } from "react"
 import { Button } from "@sohizi/ui/button"
+import { listConversationsQueryOptions } from "../query-mutation"
 import { useChatStore } from "../store/chat-store"
 import { ChatHistory } from "./chat-history"
 import { cn } from "@/lib/utils"
@@ -15,7 +17,19 @@ export function ChatHeader({ projectId, className }: ChatHeaderProps) {
   const conversation = useChatStore(
     useShallow((state) => state.activeConversation),
   )
+  const userRequestedNewChat = useChatStore(
+    (state) => state.userRequestedNewChat,
+  )
   const initChatStore = useChatStore(useShallow((state) => state.init))
+  const startNewConversation = useChatStore(
+    useShallow((state) => state.startNewConversation),
+  )
+  const setActiveConversation = useChatStore(
+    useShallow((state) => state.setActiveConversation),
+  )
+  const { data: conversations = [] } = useInfiniteQuery(
+    listConversationsQueryOptions(projectId),
+  )
 
   const title = conversation?.title ?? "New Chat"
   const isNew = conversation ? conversation.isNew : true
@@ -23,14 +37,35 @@ export function ChatHeader({ projectId, className }: ChatHeaderProps) {
     Boolean(conversation) && conversation.projectId !== projectId
 
   const handleNewConversation = () => {
-    initChatStore(projectId)
+    startNewConversation(projectId)
   }
 
   useEffect(() => {
-    if (isNew || isDifferentProject) {
+    if (!conversation || isDifferentProject) {
       initChatStore(projectId)
     }
-  }, [projectId, isNew, isDifferentProject, initChatStore])
+  }, [projectId, conversation, isDifferentProject, initChatStore])
+
+  useEffect(() => {
+    if (
+      isNew &&
+      !isDifferentProject &&
+      !userRequestedNewChat &&
+      conversations.length > 0
+    ) {
+      setActiveConversation({
+        ...conversations[0],
+        isStreaming: false,
+        isNew: false,
+      })
+    }
+  }, [
+    conversations,
+    isDifferentProject,
+    isNew,
+    setActiveConversation,
+    userRequestedNewChat,
+  ])
 
   return (
     <div

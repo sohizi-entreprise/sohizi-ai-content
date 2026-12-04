@@ -150,6 +150,9 @@ const removeTrackSchema = z
   })
   .describe("Remove a track and all its clips.")
 
+const clipPropertiesDescription =
+  "Clip properties matching the clip type schema (call GET /video-editor/clips/schema to inspect all fields). Required fields by type: video/audio/image require { url, fileName } (pass the direct media URL from GET /files/read, NOT assetId or filePath); text requires { text }; caption requires { text }."
+
 const addClipSchema = z
   .object({
     endpoint: z.literal("/video-editor/clips/add"),
@@ -161,7 +164,9 @@ const addClipSchema = z
       endFrame: z.number().int().min(1),
       sourceStartFrame: z.number().int().min(0).default(0),
       sourceDurationInFrames: z.number().int().min(1),
-      properties: z.record(z.string(), z.any()),
+      properties: z
+        .record(z.string(), z.any())
+        .describe(clipPropertiesDescription),
     }),
   })
   .describe("Add a new clip to a track.")
@@ -180,7 +185,9 @@ const updateClipSchema = z
       properties: z
         .record(z.string(), z.any())
         .optional()
-        .describe("Partial property update. Existing fields are preserved."),
+        .describe(
+          `Partial property update. Existing fields are preserved. ${clipPropertiesDescription}`,
+        ),
     }),
   })
   .describe(
@@ -309,7 +316,9 @@ const batchOperationItemSchema = z.discriminatedUnion("op", [
       endFrame: z.number().int().min(1),
       sourceStartFrame: z.number().int().min(0).default(0),
       sourceDurationInFrames: z.number().int().min(1),
-      properties: z.record(z.string(), z.any()),
+      properties: z
+        .record(z.string(), z.any())
+        .describe(clipPropertiesDescription),
     }),
   }),
   z.object({
@@ -321,7 +330,10 @@ const batchOperationItemSchema = z.discriminatedUnion("op", [
       endFrame: z.number().int().min(1).optional(),
       sourceStartFrame: z.number().int().min(0).optional(),
       sourceDurationInFrames: z.number().int().min(1).optional(),
-      properties: z.record(z.string(), z.any()).optional(),
+      properties: z
+        .record(z.string(), z.any())
+        .optional()
+        .describe(clipPropertiesDescription),
     }),
   }),
   z.object({

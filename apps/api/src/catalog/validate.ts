@@ -246,6 +246,36 @@ export const validateCatalog = (catalog: Catalog): string[] => {
     }
   }
 
+  const skills = catalog.skills ?? []
+  addDuplicateErrors(
+    errors,
+    "skill",
+    skills.map((skill) => ({ id: skill.id })),
+  )
+  const skillNames = new Map<string, string>()
+  for (const skill of skills) {
+    if (skill.name.length > NAME_MAX) {
+      errors.push(`skill "${skill.id}" name exceeds ${NAME_MAX} characters`)
+    }
+    if (!skill.description.trim()) {
+      errors.push(`skill "${skill.id}" is missing a description`)
+    }
+    if (!skill.instructions.trim()) {
+      errors.push(`skill "${skill.id}" is missing instructions`)
+    }
+    if (skill.name) {
+      const key = skill.name.toLowerCase()
+      const previous = skillNames.get(key)
+      if (previous) {
+        errors.push(
+          `duplicate skill name "${skill.name}" (${previous}, ${skill.id})`,
+        )
+      } else {
+        skillNames.set(key, skill.id)
+      }
+    }
+  }
+
   const preferences = catalog.preferences ?? []
   addDuplicateErrors(
     errors,

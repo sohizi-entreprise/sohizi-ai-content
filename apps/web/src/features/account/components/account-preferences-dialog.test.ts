@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { generateSlugSuffix, toSlug } from "../lib"
 import { formatEstimateText } from "./account-preferences-dialog"
 import { formatCredits, formatDate } from "./billing-summary"
 import {
@@ -45,5 +46,20 @@ describe("account-preferences-dialog helpers", () => {
 
     useEditorStore.getState().openAccountPreferencesTab()
     expect(useEditorStore.getState().openTabs).toHaveLength(1)
+  })
+
+  it("generates unique organization slugs with a random suffix for identical names", () => {
+    const slugA = toSlug("My Studio")
+    const slugB = toSlug("My Studio")
+
+    expect(slugA).toMatch(/^my-studio-[0-9a-z]{8}$/)
+    expect(slugB).toMatch(/^my-studio-[0-9a-z]{8}$/)
+    expect(slugA).not.toBe(slugB)
+  })
+
+  it("normalizes punctuation and falls back to 'org' when name has no ASCII slug characters", () => {
+    const suffix = generateSlugSuffix()
+    expect(toSlug("  --My__Studio!!-- ", suffix)).toBe(`my-studio-${suffix}`)
+    expect(toSlug("工作室", suffix)).toBe(`org-${suffix}`)
   })
 })

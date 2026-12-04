@@ -288,7 +288,6 @@ async function runAgent(payload: RunAgentPayload) {
           baseSystemPrompt,
           projectSkills,
           definition.subAgents,
-          undefined,
           modelPreferences,
         ),
     })
@@ -442,7 +441,6 @@ function enrichSystemPrompt(
     instructions: string
   }[],
   subAgents: AgentName[],
-  editorContext?: EditorContext,
   modelPreferences: ReadonlyArray<
     Pick<
       ResolvedModelPreference,
@@ -450,8 +448,6 @@ function enrichSystemPrompt(
     >
   > = [],
 ) {
-  let finalPrompt = systemPrompt
-
   const skillPrompts = projectSkills
     .filter(
       (skill) => !!skill.description.trim() && !!skill.instructions.trim(),
@@ -469,36 +465,13 @@ function enrichSystemPrompt(
         `${index + 1}. ${subAgent.name}:\n${subAgent.description}\n---\n`,
     )
     .join("\n")
-  if (skillPrompts.length > 0) {
-    finalPrompt += `
-<project-published-skills>
-Published skills available to you (Path + Description):
-${skillPrompts}
-</project-published-skills>
-`
-  }
-  if (subAgentPrompts.length > 0) {
-    finalPrompt += `
-<sub-agents>
-Here are the sub-agents that you have access to within this project. A sub-agent is a specialized agent that can perform a specific isolated task.
-
-Sub-Agents (Name + Description):
-${subAgentPrompts}
-</sub-agents>
-`
-  }
-
   const preferencesPrompt = buildModelPreferencesPrompt(modelPreferences)
-  if (preferencesPrompt.length > 0) {
-    finalPrompt += `\n${preferencesPrompt}\n`
-  }
 
-  const editorContextPrompt = buildEditorContextPrompt(editorContext)
-  if (editorContextPrompt.length > 0) {
-    finalPrompt += `\n\n${editorContextPrompt}`
-  }
-
-  return finalPrompt.trim()
+  return systemPrompt
+    .replace("{{PUBLISHED_SKILLS}}", skillPrompts || "None.")
+    .replace("{{SUB_AGENTS}}", subAgentPrompts || "None.")
+    .replace("{{MODELS_PREFERENCES}}", preferencesPrompt || "None.")
+    .trim()
 }
 
 function resolveChatReasoningEffort(
