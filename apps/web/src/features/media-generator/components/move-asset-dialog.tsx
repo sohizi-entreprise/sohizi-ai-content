@@ -30,6 +30,7 @@ export function MoveAssetDialog({
   onMoveToFolder,
 }: MoveAssetDialogProps) {
   const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null)
+  const [isMoving, setIsMoving] = useState(false)
   const {
     folderQuery,
     setFolderQuery,
@@ -43,6 +44,7 @@ export function MoveAssetDialog({
 
   const resetAndClose = (nextOpen: boolean) => {
     if (!nextOpen) {
+      if (isMoving) return
       setFolderQuery("")
       setSelectedFolderId(null)
     }
@@ -50,16 +52,24 @@ export function MoveAssetDialog({
   }
 
   const confirmMove = async () => {
-    if (!selectedFolder) return
+    // Ignore repeated clicks: a second request for an asset that is already
+    // attached to a folder is rejected by the API.
+    if (!selectedFolder || isMoving) return
 
-    const { ok } = await onMoveToFolder(selectedFolder.id)
-    if (!ok) {
-      toast.error("Failed to move asset")
-      return
+    setIsMoving(true)
+    try {
+      const { ok } = await onMoveToFolder(selectedFolder.id)
+      if (!ok) {
+        toast.error("Failed to move asset")
+        return
+      }
+
+      toast.success(`Moved ${assetName} to ${selectedFolder.name}`)
+      setIsMoving(false)
+      resetAndClose(false)
+    } finally {
+      setIsMoving(false)
     }
-
-    toast.success(`Moved ${assetName} to ${selectedFolder.name}`)
-    resetAndClose(false)
   }
 
   return (
@@ -109,11 +119,15 @@ export function MoveAssetDialog({
           </div>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => resetAndClose(false)}>
+          <Button
+            variant="outline"
+            disabled={isMoving}
+            onClick={() => resetAndClose(false)}
+          >
             Cancel
           </Button>
-          <Button disabled={!selectedFolder} onClick={confirmMove}>
-            Confirm move
+          <Button disabled={!selectedFolder || isMoving} onClick={confirmMove}>
+            {isMoving ? "Moving..." : "Confirm move"}
           </Button>
         </DialogFooter>
       </DialogContent>

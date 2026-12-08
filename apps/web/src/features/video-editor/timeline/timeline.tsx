@@ -61,7 +61,13 @@ const DEFAULT_MEDIA_DURATION_SEC = 5
 const INSERT_OVERLAP_THRESHOLD = 0.65
 
 type DragGuide =
-  | { mode: "insert"; targetIndex: number; valid: boolean }
+  | {
+      mode: "insert"
+      targetIndex: number
+      valid: boolean
+      insertFrame?: number | null
+      isSameTrack?: boolean
+    }
   | { mode: "create"; insertIndex: number }
   | null
 
@@ -81,6 +87,7 @@ interface DragSession {
   clipLabel: string
   sourceTrackIndex: number
   startClientY: number | null
+  lastClientY: number | null
   scrollTopAtStart: number
 }
 
@@ -110,6 +117,7 @@ export function VideoTimeline() {
 
   const moveClip = useVideoEditorStore((s) => s.moveClip)
   const moveClipToTrack = useVideoEditorStore((s) => s.moveClipToTrack)
+  const insertClipOnTrack = useVideoEditorStore((s) => s.insertClipOnTrack)
   const moveClipToNewTrack = useVideoEditorStore((s) => s.moveClipToNewTrack)
   const resizeClip = useVideoEditorStore((s) => s.resizeClip)
   const seekToFrame = useVideoEditorStore((s) => s.seekToFrame)
@@ -117,6 +125,8 @@ export function VideoTimeline() {
   const setViewport = useVideoEditorStore((s) => s.setViewport)
 
   const [scrollTop, setScrollTop] = useState(0)
+  const [scrollLeft, setScrollLeft] = useState(0)
+  const [dragResetVersion, setDragResetVersion] = useState(0)
   const scrollTopRef = useRef(0)
 
   const scrollLeftRef = useRef(0)
@@ -136,6 +146,7 @@ export function VideoTimeline() {
   // a stable `editorData` reference unless underlying clip data actually
   // changes. Including currentFrame here would re-render every playback tick.
   const { rows, clipById } = useMemo(() => {
+    void dragResetVersion
     const stateLike = {
       fps,
       tracks,
@@ -150,7 +161,7 @@ export function VideoTimeline() {
       isPlaying: false,
     } as unknown as ProjectState
     return selectVisibleClips(stateLike)
-  }, [fps, tracks, viewport, selection])
+  }, [fps, tracks, viewport, selection, dragResetVersion])
 
   const effects = useMemo<Record<string, TimelineEffect>>(
     () => ({
@@ -292,6 +303,70 @@ export function VideoTimeline() {
     setDragGhost(null)
   }, [updateDragGuide])
 
+  const syncDragFeedback = useCallback(() => {
+    const session = dragSessionRef.current
+    if (!session) return
+    const tracksList = tracksRef.current
+    if (tracksList.length === 0) return
+
+    const clip = findClipById(tracksList, session.clipId)
+    if (!clip) return
+
+    const sourceRowTop = session.sourceTrackIndex * ROW_HEIGHT
+    const deltaPointer =
+      session.startClientY !== null && session.lastClientY !== null
+        ? session.lastClientY - session.startClientY
+        : 0
+    const deltaScroll = scrollTopRef.current - session.scrollTopAtStart
+    const ghostTop = sourceRowTop + deltaPointer + deltaScroll
+
+    const live = dragLiveSecRef.current
+    const startSec =
+      live?.start ?? framesToSeconds(clip.startFrame, fpsRef.current)
+    const endSec = live?.end ?? framesToSeconds(clip.endFrame, fpsRef.current)
+    const dragStartFrame = secondsToFrames(startSec, fpsRef.current)
+    const dragEndFrame = secondsToFrames(endSec, fpsRef.current)
+
+    const nextGuide = computeDragGuide(ghostTop, tracksList, clip.type, {
+      dragStartFrame,
+      dragEndFrame,
+      sourceClip: clip,
+      sourceTrackIndex: session.sourceTrackIndex,
+    })
+    updateDragGuide(nextGuide)
+
+    const editArea = getEditAreaEl()
+    if (!editArea) return
+    const rect = editArea.getBoundingClientRect()
+    setEditAreaRect(rect)
+
+    if (nextGuide?.mode === "insert" && nextGuide.isSameTrack) {
+      setDragGhost(null)
+      return
+    }
+
+    const pxPerSec = scaleWidthRef.current / SCALE_SECONDS
+    const widthLocal = Math.max(8, (endSec - startSec) * pxPerSec)
+    const leftLocal = START_LEFT + startSec * pxPerSec
+    const ghostScreenLeft = rect.left + leftLocal - scrollLeftRef.current
+    const ghostScreenTop = rect.top + ghostTop - scrollTopRef.current
+    const valid =
+      nextGuide?.mode === "insert"
+        ? nextGuide.valid
+        : nextGuide?.mode === "create"
+          ? true
+          : true
+    setDragGhost({
+      top: ghostScreenTop,
+      left: ghostScreenLeft,
+      width: widthLocal,
+      height: ROW_HEIGHT,
+      kind: session.clipKind,
+      label: session.clipLabel,
+      valid,
+    })
+  }, [getEditAreaEl, updateDragGuide])
+
   const handleWindowMouseMove = useCallback(
     (e: MouseEvent) => {
       const session = dragSessionRef.current
@@ -299,52 +374,10 @@ export function VideoTimeline() {
       if (session.startClientY === null) {
         session.startClientY = e.clientY
       }
-      const tracksList = tracksRef.current
-      if (tracksList.length === 0) return
-
-      const clip = findClipById(tracksList, session.clipId)
-      if (!clip) return
-
-      // Compute ghost position in edit-area-local coordinates so that it
-      // lines up with the rows regardless of scroll changes during drag.
-      const sourceRowTop = session.sourceTrackIndex * ROW_HEIGHT
-      const deltaPointer = e.clientY - session.startClientY
-      const deltaScroll = scrollTopRef.current - session.scrollTopAtStart
-      const ghostTop = sourceRowTop + deltaPointer + deltaScroll
-      const nextGuide = computeDragGuide(ghostTop, tracksList, clip.type)
-      updateDragGuide(nextGuide)
-
-      // Compute the ghost rectangle in screen coordinates so users get a
-      // tangible "this is where the clip will land" preview.
-      const editArea = getEditAreaEl()
-      if (!editArea) return
-      const rect = editArea.getBoundingClientRect()
-      const live = dragLiveSecRef.current
-      const startSec =
-        live?.start ?? framesToSeconds(clip.startFrame, fpsRef.current)
-      const endSec = live?.end ?? framesToSeconds(clip.endFrame, fpsRef.current)
-      const pxPerSec = scaleWidthRef.current / SCALE_SECONDS
-      const widthLocal = Math.max(8, (endSec - startSec) * pxPerSec)
-      const leftLocal = START_LEFT + startSec * pxPerSec
-      const ghostScreenLeft = rect.left + leftLocal - scrollLeftRef.current
-      const ghostScreenTop = rect.top + ghostTop - scrollTopRef.current
-      const valid =
-        nextGuide?.mode === "insert"
-          ? nextGuide.valid
-          : nextGuide?.mode === "create"
-            ? true
-            : true
-      setDragGhost({
-        top: ghostScreenTop,
-        left: ghostScreenLeft,
-        width: widthLocal,
-        height: ROW_HEIGHT,
-        kind: session.clipKind,
-        label: session.clipLabel,
-        valid,
-      })
+      session.lastClientY = e.clientY
+      syncDragFeedback()
     },
-    [getEditAreaEl, updateDragGuide],
+    [syncDragFeedback],
   )
 
   const handleWindowMouseUp = useCallback(() => {
@@ -378,6 +411,7 @@ export function VideoTimeline() {
         clipLabel: clipDisplayLabel(sourceClip),
         sourceTrackIndex,
         startClientY: null,
+        lastClientY: null,
         scrollTopAtStart: scrollTopRef.current,
       }
       dragLiveSecRef.current = {
@@ -402,29 +436,12 @@ export function VideoTimeline() {
   const handleActionMoving = useCallback<
     NonNullable<TimelineEditor["onActionMoving"]>
   >(
-    ({ action, start, end }) => {
+    ({ start, end }) => {
       if (!withinTimeline(end)) return false
-      const guide = dragGuideRef.current
-      if (
-        !guide ||
-        (guide.mode === "insert" &&
-          guide.targetIndex === dragSessionRef.current?.sourceTrackIndex)
-      ) {
-        const tracksList = tracksRef.current
-        const track = tracksList.find((t) =>
-          t.clips.some((c) => c.id === action.id),
-        )
-        if (track) {
-          const startFrame = secondsToFrames(start, fpsRef.current)
-          const endFrame = secondsToFrames(end, fpsRef.current)
-          if (hasTrackClipOverlap(track, startFrame, endFrame, action.id)) {
-            return false
-          }
-        }
-      }
       dragLiveSecRef.current = { start, end }
+      syncDragFeedback()
     },
-    [withinTimeline],
+    [syncDragFeedback, withinTimeline],
   )
 
   const handleActionResizing = useCallback<
@@ -463,33 +480,84 @@ export function VideoTimeline() {
       if (!clip) return
 
       const newStartFrame = secondsToFrames(start, fps)
+      const length = clip.endFrame - clip.startFrame
+      const newEndFrame = newStartFrame + length
       const delta = newStartFrame - clip.startFrame
       const guide = dragGuideRef.current
       const tracksList = tracksRef.current
       const sourceTrackIndex = tracksList.findIndex((t) =>
         t.clips.some((c) => c.id === clip.id),
       )
+      const snapBack = () => setDragResetVersion((v) => v + 1)
 
       if (!guide) {
+        const sourceTrack =
+          sourceTrackIndex >= 0 ? tracksList[sourceTrackIndex] : undefined
+        if (sourceTrack) {
+          const insertFrame = computeTrackInsertFrame(
+            sourceTrack,
+            newStartFrame,
+            newEndFrame,
+            clip,
+          )
+          if (insertFrame != null) {
+            const ok = insertClipOnTrack(clip.id, sourceTrack.id, insertFrame)
+            if (!ok) snapBack()
+            return
+          }
+          if (
+            hasTrackClipOverlap(
+              sourceTrack,
+              newStartFrame,
+              newEndFrame,
+              clip.id,
+            )
+          ) {
+            snapBack()
+            return
+          }
+        }
         if (delta !== 0) moveClip(clip.id, delta)
+        else snapBack()
         return
       }
 
       if (guide.mode === "insert") {
         if (guide.targetIndex < 0 || guide.targetIndex >= tracksList.length) {
-          if (delta !== 0) moveClip(clip.id, delta)
-          return
-        }
-        const target = tracksList[guide.targetIndex]
-        if (guide.targetIndex === sourceTrackIndex) {
-          if (delta !== 0) moveClip(clip.id, delta)
+          snapBack()
           return
         }
         if (!guide.valid) {
           // Type mismatch: snap back, no-op.
+          snapBack()
           return
         }
-        moveClipToTrack(clip.id, target.id, newStartFrame)
+        const target = tracksList[guide.targetIndex]
+        const insertFrame =
+          guide.insertFrame ??
+          computeTrackInsertFrame(target, newStartFrame, newEndFrame, clip)
+
+        if (insertFrame != null) {
+          const ok = insertClipOnTrack(clip.id, target.id, insertFrame)
+          if (!ok) snapBack()
+          return
+        }
+
+        if (hasTrackClipOverlap(target, newStartFrame, newEndFrame, clip.id)) {
+          // Overlaps another clip without reaching its far end: do not overlap,
+          // keep clips in their current positions.
+          snapBack()
+          return
+        }
+
+        if (guide.targetIndex === sourceTrackIndex) {
+          if (delta !== 0) moveClip(clip.id, delta)
+          else snapBack()
+          return
+        }
+
+        const ok = moveClipToTrack(clip.id, target.id, newStartFrame)
+        if (!ok) snapBack()
         return
       }
 
@@ -510,11 +578,19 @@ export function VideoTimeline() {
         (gap === sourceRowGapTop || gap === sourceRowGapBottom)
       ) {
         if (delta !== 0) moveClip(clip.id, delta)
+        else snapBack()
         return
       }
       moveClipToNewTrack(clip.id, gap, newStartFrame)
     },
-    [clipById, fps, moveClip, moveClipToNewTrack, moveClipToTrack],
+    [
+      clipById,
+      fps,
+      insertClipOnTrack,
+      moveClip,
+      moveClipToNewTrack,
+      moveClipToTrack,
+    ],
   )
 
   const handleActionResizeEnd = useCallback<
@@ -581,6 +657,7 @@ export function VideoTimeline() {
     (p) => {
       scrollLeftRef.current = p.scrollLeft
       scrollTopRef.current = p.scrollTop
+      setScrollLeft(p.scrollLeft)
       setScrollTop(p.scrollTop)
     },
     [],
@@ -685,12 +762,21 @@ export function VideoTimeline() {
       const tracksList = tracksRef.current
       const localY = clientY - rect.top + scrollTopRef.current
       const ghostTop = localY - ROW_HEIGHT / 2
-      const nextGuide = computeDragGuide(ghostTop, tracksList, clipType)
 
       const pxPerSec = scaleWidthRef.current / SCALE_SECONDS
       const localX = clientX - rect.left + scrollLeftRef.current - START_LEFT
       const startSec = Math.max(0, localX / pxPerSec)
       const startFrame = secondsToFrames(startSec, fpsRef.current)
+      const defaultDurationFrames = secondsToFrames(
+        DEFAULT_MEDIA_DURATION_SEC,
+        fpsRef.current,
+      )
+      const nextGuide = computeDragGuide(ghostTop, tracksList, clipType, {
+        dragStartFrame: startFrame,
+        dragEndFrame: startFrame + defaultDurationFrames,
+        sourceClip: null,
+        sourceTrackIndex: -1,
+      })
       const widthLocal = Math.max(8, DEFAULT_MEDIA_DURATION_SEC * pxPerSec)
       const leftLocal = START_LEFT + startSec * pxPerSec
       const valid =
@@ -879,6 +965,9 @@ export function VideoTimeline() {
         guide={dragGuide ?? externalDropGuide}
         editAreaRect={editAreaRect ?? externalEditAreaRect}
         scrollTop={scrollTop}
+        scrollLeft={scrollLeft}
+        scaleWidth={scaleWidth}
+        fps={fps}
       />
       <DragGhostOverlay ghost={dragGhost ?? externalDropGhost} />
     </div>
@@ -889,37 +978,75 @@ interface CrossTrackDragOverlayProps {
   guide: DragGuide
   editAreaRect: DOMRect | null
   scrollTop: number
+  scrollLeft: number
+  scaleWidth: number
+  fps: number
 }
 
 function CrossTrackDragOverlay({
   guide,
   editAreaRect,
   scrollTop,
+  scrollLeft,
+  scaleWidth,
+  fps,
 }: CrossTrackDragOverlayProps) {
   if (!guide || !editAreaRect) return null
   if (typeof document === "undefined") return null
 
   if (guide.mode === "insert") {
+    if (guide.isSameTrack && guide.insertFrame == null) {
+      return null
+    }
     const top = editAreaRect.top + guide.targetIndex * ROW_HEIGHT - scrollTop
+    const pxPerSec = scaleWidth / SCALE_SECONDS
+    const insertLeft =
+      guide.valid && guide.insertFrame != null
+        ? editAreaRect.left +
+          START_LEFT +
+          framesToSeconds(guide.insertFrame, fps) * pxPerSec -
+          scrollLeft
+        : null
+
     return createPortal(
-      <div
-        className="pointer-events-none fixed z-50"
-        style={{
-          top,
-          left: editAreaRect.left,
-          width: editAreaRect.width,
-          height: ROW_HEIGHT,
-        }}
-      >
-        <div
-          className={
-            "h-full w-full rounded-md border-2 " +
-            (guide.valid
-              ? "border-primary/80 bg-primary/10"
-              : "border-destructive/80 bg-destructive/10")
-          }
-        />
-      </div>,
+      <>
+        {!guide.isSameTrack ? (
+          <div
+            className="pointer-events-none fixed z-50"
+            style={{
+              top,
+              left: editAreaRect.left,
+              width: editAreaRect.width,
+              height: ROW_HEIGHT,
+            }}
+          >
+            <div
+              className={
+                "h-full w-full rounded-md border-2 " +
+                (guide.valid
+                  ? "border-primary/80 bg-primary/10"
+                  : "border-destructive/80 bg-destructive/10")
+              }
+            />
+          </div>
+        ) : null}
+        {insertLeft != null ? (
+          <div
+            className="pointer-events-none fixed z-50 flex flex-col items-center"
+            style={{
+              top: top - 3,
+              left: insertLeft - 5,
+              width: 10,
+              height: ROW_HEIGHT + 6,
+            }}
+            data-testid="timeline-insert-indicator"
+          >
+            <div className="size-2.5 shrink-0 rounded-full bg-primary shadow-[0_0_6px] shadow-primary" />
+            <div className="w-0.5 flex-1 bg-primary shadow-[0_0_8px] shadow-primary" />
+            <div className="size-2.5 shrink-0 rounded-full bg-primary shadow-[0_0_6px] shadow-primary" />
+          </div>
+        ) : null}
+      </>,
       document.body,
     )
   }
@@ -974,10 +1101,94 @@ function isMediaFileNode(
   )
 }
 
+export function computeTrackInsertFrame(
+  track: Readonly<{
+    id: string
+    clips: ReadonlyArray<{ id: string; startFrame: number; endFrame: number }>
+  }>,
+  dragStartFrame: number,
+  dragEndFrame: number,
+  sourceClip?: {
+    id: string
+    trackId: string
+    startFrame: number
+    endFrame: number
+  } | null,
+): number | null {
+  let targetSibling: {
+    id: string
+    startFrame: number
+    endFrame: number
+  } | null = null
+  let bestOverlap = 0
+
+  for (const other of track.clips) {
+    if (other.id === sourceClip?.id) continue
+    const overlap =
+      Math.min(dragEndFrame, other.endFrame) -
+      Math.max(dragStartFrame, other.startFrame)
+    if (overlap > bestOverlap) {
+      bestOverlap = overlap
+      targetSibling = other
+    }
+  }
+
+  if (!targetSibling) return null
+
+  const siblingLen = Math.max(
+    1,
+    targetSibling.endFrame - targetSibling.startFrame,
+  )
+  const edgeMargin = Math.max(1, Math.floor(siblingLen * 0.35))
+
+  if (sourceClip?.trackId === track.id) {
+    if (sourceClip.startFrame >= targetSibling.endFrame) {
+      // Dragging leftward across targetSibling: show indicator when reaching its left end.
+      if (dragStartFrame <= targetSibling.startFrame + edgeMargin) {
+        return targetSibling.startFrame
+      }
+      return null
+    }
+    if (sourceClip.endFrame <= targetSibling.startFrame) {
+      // Dragging rightward across targetSibling: show indicator when reaching its right end.
+      if (dragEndFrame >= targetSibling.endFrame - edgeMargin) {
+        return targetSibling.endFrame
+      }
+      return null
+    }
+  }
+
+  const nearLeft = dragStartFrame <= targetSibling.startFrame + edgeMargin
+  const nearRight = dragEndFrame >= targetSibling.endFrame - edgeMargin
+  if (nearLeft && nearRight) {
+    const mid = targetSibling.startFrame + siblingLen / 2
+    const dragMid = (dragStartFrame + dragEndFrame) / 2
+    return dragMid <= mid ? targetSibling.startFrame : targetSibling.endFrame
+  }
+  if (nearLeft) return targetSibling.startFrame
+  if (nearRight) return targetSibling.endFrame
+  return null
+}
+
 function computeDragGuide(
   ghostTop: number,
-  tracksList: ReadonlyArray<{ type: string }>,
+  tracksList: ReadonlyArray<{
+    id: string
+    type: string
+    clips: ReadonlyArray<{ id: string; startFrame: number; endFrame: number }>
+  }>,
   clipType: string,
+  insertContext?: {
+    dragStartFrame: number
+    dragEndFrame: number
+    sourceClip: {
+      id: string
+      trackId: string
+      startFrame: number
+      endFrame: number
+    } | null
+    sourceTrackIndex: number
+  },
 ): DragGuide {
   const ghostMid = ghostTop + ROW_HEIGHT / 2
 
@@ -1002,10 +1213,24 @@ function computeDragGuide(
 
   if (bestRow >= 0 && bestOverlap / ROW_HEIGHT > INSERT_OVERLAP_THRESHOLD) {
     const target = tracksList[bestRow]
+    const valid = target.type === clipType
+    const insertFrame =
+      valid && insertContext
+        ? computeTrackInsertFrame(
+            target,
+            insertContext.dragStartFrame,
+            insertContext.dragEndFrame,
+            insertContext.sourceClip,
+          )
+        : null
+    const isSameTrack =
+      insertContext != null && bestRow === insertContext.sourceTrackIndex
     return {
       mode: "insert",
       targetIndex: bestRow,
-      valid: target.type === clipType,
+      valid,
+      insertFrame,
+      isSameTrack,
     }
   }
 
@@ -1027,7 +1252,12 @@ function sameDragGuide(a: DragGuide, b: DragGuide): boolean {
   if (!a || !b) return false
   if (a.mode !== b.mode) return false
   if (a.mode === "insert" && b.mode === "insert") {
-    return a.targetIndex === b.targetIndex && a.valid === b.valid
+    return (
+      a.targetIndex === b.targetIndex &&
+      a.valid === b.valid &&
+      (a.insertFrame ?? null) === (b.insertFrame ?? null) &&
+      Boolean(a.isSameTrack) === Boolean(b.isSameTrack)
+    )
   }
   if (a.mode === "create" && b.mode === "create") {
     return a.insertIndex === b.insertIndex

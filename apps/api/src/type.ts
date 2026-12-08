@@ -847,6 +847,7 @@ export type VideoCompositionEntity = {
   aspectRatio: AspectRatio
   width: number
   height: number
+  magnet?: boolean
   version: number
   createdAt: Date
   updatedAt: Date

@@ -100,10 +100,11 @@ const updateCompositionSchema = z
       durationInFrames: z.number().int().min(1).optional(),
       width: z.number().int().min(1).optional(),
       height: z.number().int().min(1).optional(),
+      magnet: z.boolean().optional(),
     }),
   })
   .describe(
-    "Update composition-level settings like fps, aspect ratio, or dimensions.",
+    "Update composition-level settings like fps, aspect ratio, dimensions, or magnet.",
   )
 
 const addTrackSchema = z
@@ -281,6 +282,7 @@ const batchOperationItemSchema = z.discriminatedUnion("op", [
       durationInFrames: z.number().int().min(1).optional(),
       width: z.number().int().min(1).optional(),
       height: z.number().int().min(1).optional(),
+      magnet: z.boolean().optional(),
     }),
   }),
   z.object({

@@ -7,7 +7,7 @@ import {
 } from "@tanstack/react-query"
 import { useCallback } from "react"
 import * as requests from "./requests"
-import type { InfiniteData } from "@tanstack/react-query"
+import type { InfiniteData, QueryClient } from "@tanstack/react-query"
 import type {
   AiGeneratedMediaRequest,
   AiGeneratedRequestAsset,
@@ -158,6 +158,21 @@ export const deleteGenerationRequestMutationOptions = (
     },
   })
 
+// Moved assets disappear from the generated-assets list. If the list is
+// refreshed while the move dialog/sheet is still open, the card that owns them
+// unmounts mid-close, which can leave the page unresponsive (Radix leaves
+// `pointer-events: none` on the body). So the refresh is deferred until the
+// close animation finished, and it is not awaited by the mutation.
+const DIALOG_CLOSE_DELAY_MS = 500
+
+const refreshAiAssetsAfterMove = (client: QueryClient, projectId: string) => {
+  setTimeout(() => {
+    void client.invalidateQueries({
+      queryKey: ["media", projectId, "ai-assets"],
+    })
+  }, DIALOG_CLOSE_DELAY_MS)
+}
+
 export const moveAssetToFolderMutationOptions = (
   projectId: string,
   assetId: string,
@@ -165,8 +180,8 @@ export const moveAssetToFolderMutationOptions = (
   mutationOptions({
     mutationFn: (folderId: string) =>
       requests.moveAssetToFolder(projectId, assetId, folderId),
-    meta: {
-      invalidateQueries: [["media", projectId, "ai-assets"]],
+    onSuccess: (_data, _variables, _onMutateResult, context) => {
+      refreshAiAssetsAfterMove(context.client, projectId)
     },
   })
 
@@ -198,8 +213,8 @@ export const bulkMoveAssetsToFolderMutationOptions = (projectId: string) =>
       assetIds: Array<string>
       folderId: string
     }) => requests.bulkMoveAssetsToFolder(projectId, assetIds, folderId),
-    meta: {
-      invalidateQueries: [["media", projectId, "ai-assets"]],
+    onSuccess: (_data, _variables, _onMutateResult, context) => {
+      refreshAiAssetsAfterMove(context.client, projectId)
     },
   })
 

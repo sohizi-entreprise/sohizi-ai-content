@@ -7,7 +7,12 @@ import { getFileContent } from "@/features/editor/requests"
 type MediaFormat = "video" | "audio" | "image"
 
 type DropGuide =
-  | { mode: "insert"; targetIndex: number; valid: boolean }
+  | {
+      mode: "insert"
+      targetIndex: number
+      valid: boolean
+      insertFrame?: number | null
+    }
   | { mode: "create"; insertIndex: number }
 
 export type IngestMediaSource = {
@@ -72,9 +77,14 @@ export async function ingestFileNodeClip({
   const { fps, addVideoClip, addAudioClip, addImageClip } =
     useVideoEditorStore.getState()
 
+  const effectiveStartFrame =
+    guide?.mode === "insert" && guide.insertFrame != null
+      ? guide.insertFrame
+      : startFrame
   const base = {
     trackId,
-    startFrame,
+    startFrame: effectiveStartFrame,
+    ripple: true,
     url: media.url,
     fileName: media.name,
   }

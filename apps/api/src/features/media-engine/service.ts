@@ -11,7 +11,10 @@ import {
   ORDER_GAP,
   FileNodeUniqueConstraintError,
 } from "../file-system/repo"
-import { normalizeFileNodeName, serializeFileNode } from "../file-system/utils"
+import {
+  normalizeAssetFileNodeName,
+  serializeFileNode,
+} from "../file-system/utils"
 import { AssetType, CursorPaginationOptions } from "@/type"
 import { broadcastCancellation } from "../generation-request/abort-manager"
 import { v4 as uuidv4 } from "uuid"
@@ -135,7 +138,7 @@ export async function uploadSuccess(
   const uploadfolderId = folder.id
 
   const siblingsFiles = await listDirectoryFiles(projectId, uploadfolderId)
-  const fileNodeName = normalizeFileNodeName(fileName, false)
+  const fileNodeName = normalizeAssetFileNodeName(fileName)
   if (!fileNodeName) throw new BadRequest("Invalid file name")
   if (siblingsFiles.some((file) => file.name === fileNodeName)) {
     await storage.deleteFile(storageKey)

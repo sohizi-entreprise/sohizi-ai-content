@@ -14,6 +14,7 @@ export const createCompositionSchema = z.object({
   aspectRatio: z.enum(aspectRatios).default("16:9"),
   width: z.number().int().min(1).default(1920),
   height: z.number().int().min(1).default(1080),
+  magnet: z.boolean().default(false),
 })
 
 export const updateCompositionSchema = z.object({
@@ -22,6 +23,7 @@ export const updateCompositionSchema = z.object({
   aspectRatio: z.enum(aspectRatios).optional(),
   width: z.number().int().min(1).optional(),
   height: z.number().int().min(1).optional(),
+  magnet: z.boolean().optional(),
 })
 
 // ============================================================================

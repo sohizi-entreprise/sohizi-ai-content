@@ -2,7 +2,12 @@ import { useVideoEditorStore } from "../store/editor-store"
 import type { TextPresetStyle } from "./library-dnd"
 
 type DropGuide =
-  | { mode: "insert"; targetIndex: number; valid: boolean }
+  | {
+      mode: "insert"
+      targetIndex: number
+      valid: boolean
+      insertFrame?: number | null
+    }
   | { mode: "create"; insertIndex: number }
 
 export type IngestTextPresetClipParams = {
@@ -37,10 +42,15 @@ export function ingestTextPresetClip({
   const { fps, addTextClip, pruneEmptyTracks } = useVideoEditorStore.getState()
   const { text, ...rest } = style
 
+  const effectiveStartFrame =
+    guide?.mode === "insert" && guide.insertFrame != null
+      ? guide.insertFrame
+      : startFrame
   const clipId = addTextClip({
     trackId,
     text,
-    startFrame,
+    startFrame: effectiveStartFrame,
+    ripple: true,
     durationInFrames: fps * 5,
     ...rest,
   })

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import { FileNode, FileNodeContent } from "@/db/schema"
 import { fileFormat } from "./constants"
 
@@ -20,6 +21,41 @@ export function normalizeFileNodeName(
   const stem = normalizeFileName(trimmed.slice(0, dot))
   const extension = normalizeFileName(trimmed.slice(dot + 1))
   return stem && extension ? `${stem}_${extension}` : normalizeFileName(trimmed)
+}
+
+/** Matches the `file_nodes.name` column (`varchar(50)`). */
+export const MAX_FILE_NODE_NAME_LENGTH = 50
+
+const FILE_NODE_NAME_HASH_LENGTH = 6
+const MAX_FILE_NODE_EXTENSION_LENGTH = 10
+
+/**
+ * Normalizes an asset (file) name and shortens it so it fits in
+ * `file_nodes.name`. Provider-generated filenames are often far longer than 50
+ * characters. A short hash of the full name is appended to the truncated stem so
+ * different long names do not collapse into the same name; the extension (the
+ * part after the last `_`) is kept.
+ */
+export function normalizeAssetFileNodeName(name: string): string {
+  const normalized = normalizeFileNodeName(name, false)
+  if (normalized.length <= MAX_FILE_NODE_NAME_LENGTH) return normalized
+
+  const hash = createHash("sha1")
+    .update(normalized)
+    .digest("hex")
+    .slice(0, FILE_NODE_NAME_HASH_LENGTH)
+  const extensionStart = normalized.lastIndexOf("_")
+  const hasExtension =
+    extensionStart > 0 &&
+    normalized.length - extensionStart - 1 <= MAX_FILE_NODE_EXTENSION_LENGTH
+  const extension = hasExtension ? normalized.slice(extensionStart) : ""
+  const stemBudget =
+    MAX_FILE_NODE_NAME_LENGTH - extension.length - hash.length - 1
+  const stem = (hasExtension ? normalized.slice(0, extensionStart) : normalized)
+    .slice(0, stemBudget)
+    .replace(/-+$/, "")
+
+  return `${stem}-${hash}${extension}`
 }
 
 export function fileNodePathCandidates(parts: string[]): string[] {

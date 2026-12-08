@@ -1,10 +1,20 @@
 import { useState } from "react"
-import { Redo2, Scissors, Subtitles, Trash2, Type, Undo2 } from "lucide-react"
+import {
+  Copy,
+  Magnet,
+  Redo2,
+  Scissors,
+  Subtitles,
+  Trash2,
+  Type,
+  Undo2,
+} from "lucide-react"
 import { Button } from "@sohizi/ui/button"
 import { useTemporalStore, useVideoEditorStore } from "../../store/editor-store"
 import { useSelectedClip } from "../../hooks/use-selected-clip"
 import { ZoomSlider } from "../zoom-slider"
 import { CaptionScopeDialog } from "./caption-scope-dialog"
+import { cn } from "@/lib/utils"
 
 interface TimelineToolbarProps {
   iconOnly?: boolean
@@ -18,7 +28,10 @@ export function TimelineToolbar({
   projectId,
 }: TimelineToolbarProps) {
   const splitClipAtPlayhead = useVideoEditorStore((s) => s.splitClipAtPlayhead)
+  const duplicateClip = useVideoEditorStore((s) => s.duplicateClip)
   const deleteClip = useVideoEditorStore((s) => s.deleteClip)
+  const magnetEnabled = useVideoEditorStore((s) => s.magnetEnabled)
+  const setMagnetEnabled = useVideoEditorStore((s) => s.setMagnetEnabled)
   const selectedClipIds = useVideoEditorStore((s) => s.selection.clipIds)
   const undo = useTemporalStore((s) => s.undo)
   const redo = useTemporalStore((s) => s.redo)
@@ -29,6 +42,21 @@ export function TimelineToolbar({
     const state = useVideoEditorStore.getState()
     const candidate = findIntersectingClipId(state, state.currentFrame)
     if (candidate) splitClipAtPlayhead(candidate)
+  }
+
+  const handleDuplicateSelected = () => {
+    const newIds: Array<string> = []
+    for (const id of [...selectedClipIds]) {
+      const createdId = duplicateClip(id)
+      if (createdId) newIds.push(createdId)
+    }
+    if (newIds.length > 1) {
+      const store = useVideoEditorStore.getState()
+      store.selectClip(newIds[0], false)
+      for (let i = 1; i < newIds.length; i += 1) {
+        store.selectClip(newIds[i], true)
+      }
+    }
   }
 
   const handleDeleteSelected = () => {
@@ -82,6 +110,22 @@ export function TimelineToolbar({
           size={iconOnly ? "icon-sm" : "sm"}
           className={
             iconOnly
+              ? "size-8"
+              : "h-8 gap-1.5 rounded-lg px-2 text-xs font-medium text-foreground"
+          }
+          onClick={handleDuplicateSelected}
+          disabled={selectedClipIds.length === 0}
+          title="Duplicate selected clip (⌘D)"
+          aria-label="Duplicate selected clip"
+        >
+          <Copy className="size-3.5" />
+          {iconOnly ? null : "Duplicate"}
+        </Button>
+        <Button
+          variant="ghost"
+          size={iconOnly ? "icon-sm" : "sm"}
+          className={
+            iconOnly
               ? "size-8 hover:text-destructive"
               : "h-8 gap-1.5 rounded-lg px-2 text-xs font-medium text-foreground hover:text-destructive"
           }
@@ -92,6 +136,24 @@ export function TimelineToolbar({
         >
           <Trash2 className="size-3.5" />
           {iconOnly ? null : "Delete"}
+        </Button>
+        <Button
+          variant="ghost"
+          size={iconOnly ? "icon-sm" : "sm"}
+          className={cn(
+            iconOnly
+              ? "size-8"
+              : "h-8 gap-1.5 rounded-lg px-2 text-xs font-medium text-foreground",
+            magnetEnabled &&
+              "bg-primary/15 text-primary hover:bg-primary/20 hover:text-primary",
+          )}
+          onClick={() => setMagnetEnabled(!magnetEnabled)}
+          aria-pressed={magnetEnabled}
+          title="Magnet: automatically close gaps between clips on each track"
+          aria-label="Magnet: automatically close gaps between clips"
+        >
+          <Magnet className="size-3.5" />
+          {iconOnly ? null : "Magnet"}
         </Button>
 
         {showInsertTools && projectId ? (
