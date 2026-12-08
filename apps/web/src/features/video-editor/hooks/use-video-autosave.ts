@@ -15,6 +15,7 @@ type SnapshotState = {
   aspectRatio: AspectRatio
   width: number
   height: number
+  magnet: boolean
   tracks: Array<Track>
 }
 
@@ -30,6 +31,7 @@ function takeSnapshot(): SnapshotState | null {
     aspectRatio: s.aspectRatio,
     width: s.width,
     height: s.height,
+    magnet: s.magnetEnabled,
     tracks: structuredClone(s.tracks),
   }
 }

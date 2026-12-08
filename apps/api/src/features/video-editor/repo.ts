@@ -31,7 +31,7 @@ import type {
 import type { VideoRenderJobStatus } from "@/db/schema"
 import { fileFormat, fileType } from "../file-system/constants"
 import { ORDER_GAP } from "../file-system/repo"
-import { joinLtree, normalizeFileNodeName } from "../file-system/utils"
+import { joinLtree, normalizeAssetFileNodeName } from "../file-system/utils"
 import { mergeAssetFileNodeMetadata } from "../media-engine/file-node-metadata"
 
 // ============================================================================
@@ -62,6 +62,7 @@ export type CreateCompositionData = {
   aspectRatio?: AspectRatio
   width?: number
   height?: number
+  magnet?: boolean
 }
 
 export const createComposition = async (data: CreateCompositionData) => {
@@ -75,6 +76,7 @@ export type UpdateCompositionData = {
   aspectRatio?: AspectRatio
   width?: number
   height?: number
+  magnet?: boolean
 }
 
 type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0]
@@ -586,7 +588,7 @@ export const upsertExportedVideoInFolder = async (
   input: UpsertExportedVideoInput,
 ) => {
   const { projectId, folderId, fileName, url, storageKey, sizeInBytes } = input
-  const normalizedName = normalizeFileNodeName(fileName, false)
+  const normalizedName = normalizeAssetFileNodeName(fileName)
   if (!normalizedName) {
     throw new Error("Invalid file name")
   }

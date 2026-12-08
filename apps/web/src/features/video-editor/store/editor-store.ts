@@ -42,12 +42,14 @@ type EditorState = ProjectState & {
   projectId: string | null
   isHydrated: boolean
   serverSyncVersion: number
+  magnetEnabled: boolean
 }
 
 interface EditorActions {
   hydrate: (data: HydrationData & { projectId: string }) => void
   applyServerChange: (change: VideoEditorChange) => void
   resetStore: () => void
+  setMagnetEnabled: (enabled: boolean) => void
   addTrack: (type: TrackType, name?: string) => string
   insertTrackAt: (type: TrackType, insertIndex: number, name?: string) => string
   removeTrack: (trackId: string) => void
@@ -65,6 +67,8 @@ interface EditorActions {
     width?: number
     height?: number
     startFrame?: number
+    /** Push later clips on the track right instead of dodging into a gap. */
+    ripple?: boolean
   }) => string | null
   addAudioClip: (params: {
     trackId?: string
@@ -72,12 +76,14 @@ interface EditorActions {
     fileName: string
     durationInFrames: number
     startFrame?: number
+    ripple?: boolean
   }) => string | null
   addTextClip: (params: {
     trackId?: string
     text: string
     durationInFrames: number
     startFrame?: number
+    ripple?: boolean
     fontSize?: number
     color?: string
     fontFamily?: string
@@ -97,6 +103,7 @@ interface EditorActions {
     width?: number
     height?: number
     startFrame?: number
+    ripple?: boolean
   }) => string | null
 
   updateClip: (clipId: string, patch: Partial<Clip>) => void
@@ -107,11 +114,17 @@ interface EditorActions {
     targetTrackId: string,
     newStartFrame: number,
   ) => boolean
+  insertClipOnTrack: (
+    clipId: string,
+    targetTrackId: string,
+    insertFrame: number,
+  ) => boolean
   moveClipToNewTrack: (
     clipId: string,
     insertIndex: number,
     newStartFrame: number,
   ) => string | null
+  duplicateClip: (clipId: string) => string | null
   resizeClip: (clipId: string, side: ResizeSide, newFrame: number) => void
   splitClipAtPlayhead: (clipId: string) => void
   deleteClip: (clipId: string) => void
@@ -151,6 +164,7 @@ const initialState: EditorState = {
   tracks: [],
   selection: { clipIds: [] },
   isPlaying: false,
+  magnetEnabled: false,
 }
 
 function findClip(
@@ -288,6 +302,136 @@ export function findNonOverlappingSlot(
   return { startFrame: bestStart, endFrame: bestStart + span }
 }
 
+/**
+ * Plans an insert that pushes later clips to the right instead of searching
+ * for a free gap. Returns null when the requested span does not collide with
+ * anything on the track (the caller can place it as-is) or when pushing the
+ * clips would run past the timeline cap.
+ *
+ * Dropping on top of a clip inserts before it when the drop lands in its
+ * first half, and after it otherwise.
+ */
+export function planRippleInsert(
+  track: Readonly<{
+    clips: ReadonlyArray<{ id: string; startFrame: number; endFrame: number }>
+  }>,
+  requestedStartFrame: number,
+  length: number,
+  fps: number,
+): {
+  startFrame: number
+  endFrame: number
+  shiftFrom: number
+  shiftBy: number
+} | null {
+  const maxFrame = maxTimelineFrames(fps)
+  const span = Math.max(1, Math.floor(length))
+  const start = Math.max(0, Math.floor(requestedStartFrame))
+  if (!hasTrackClipOverlap(track, start, start + span)) return null
+
+  const hit = track.clips.find(
+    (c) => start >= c.startFrame && start < c.endFrame,
+  )
+  let insertAt = start
+  if (hit) {
+    const midpoint = hit.startFrame + (hit.endFrame - hit.startFrame) / 2
+    insertAt = start < midpoint ? hit.startFrame : hit.endFrame
+  }
+
+  const insertEnd = insertAt + span
+  if (insertEnd > maxFrame) return null
+
+  const later = track.clips.filter((c) => c.startFrame >= insertAt)
+  let shiftBy = 0
+  if (later.length > 0) {
+    const firstLaterStart = Math.min(...later.map((c) => c.startFrame))
+    shiftBy = Math.max(0, insertEnd - firstLaterStart)
+    const lastLaterEnd = Math.max(...later.map((c) => c.endFrame))
+    if (lastLaterEnd + shiftBy > maxFrame) return null
+  }
+
+  return {
+    startFrame: insertAt,
+    endFrame: insertEnd,
+    shiftFrom: insertAt,
+    shiftBy,
+  }
+}
+
+function applyRippleShift(
+  track: Track,
+  shiftFrom: number,
+  shiftBy: number,
+): void {
+  if (shiftBy <= 0) return
+  for (const clip of track.clips) {
+    if (clip.startFrame >= shiftFrom) {
+      clip.startFrame += shiftBy
+      clip.endFrame += shiftBy
+    }
+  }
+}
+
+/**
+ * Compacts clips on a track by sorting them in chronological order and pulling
+ * each subsequent clip flush against the end of the previous clip. The first
+ * clip keeps its existing startFrame so leading silence/offset is preserved.
+ * Caption tracks are excluded because their timings are synced to speech.
+ */
+export function compactTrackClips(track: Track): void {
+  if (track.type === "caption" || track.clips.length <= 1) return
+  track.clips.sort(
+    (a, b) => a.startFrame - b.startFrame || a.endFrame - b.endFrame,
+  )
+  let cursor = track.clips[0].endFrame
+  for (let i = 1; i < track.clips.length; i += 1) {
+    const clip = track.clips[i]
+    const duration = Math.max(1, clip.endFrame - clip.startFrame)
+    clip.startFrame = cursor
+    clip.endFrame = cursor + duration
+    cursor = clip.endFrame
+  }
+}
+
+function compactTracksIfMagnet(
+  state: EditorState,
+  trackIds?: ReadonlyArray<string>,
+): void {
+  if (!state.magnetEnabled) return
+  const idSet = trackIds ? new Set(trackIds) : null
+  for (const track of state.tracks) {
+    if (idSet && !idSet.has(track.id)) continue
+    compactTrackClips(track)
+  }
+}
+
+function cloneClipForDuplicate(
+  clip: Clip,
+  id: string,
+  startFrame: number,
+  endFrame: number,
+): Clip {
+  if (clip.type === "caption") {
+    return {
+      ...clip,
+      id,
+      startFrame,
+      endFrame,
+      captions: {
+        text: clip.captions.text,
+        words: clip.captions.words.map((w) => ({ ...w })),
+      },
+      properties: { ...clip.properties },
+    }
+  }
+  return {
+    ...clip,
+    id,
+    startFrame,
+    endFrame,
+  }
+}
+
 function scaleFrame(frame: number, scale: number): number {
   return Math.max(0, Math.round(frame * scale))
 }
@@ -378,6 +522,7 @@ function takeClipPlacement(
   startFrame: number | undefined,
   durationInFrames: number,
   trackForStart: Track | undefined,
+  ripple = false,
 ): { startFrame: number; endFrame: number; trimmed: boolean } | null {
   const length = Math.max(1, Math.floor(durationInFrames))
   const fallbackStart = trackForStart ? nextFreeStart(trackForStart) : 0
@@ -399,6 +544,23 @@ function takeClipPlacement(
       startFrame: placed.startFrame,
       endFrame: placed.endFrame,
       trimmed: placedLength < length,
+    }
+  }
+
+  if (ripple) {
+    const plan = planRippleInsert(
+      trackForStart,
+      placed.startFrame,
+      placedLength,
+      state.fps,
+    )
+    if (plan) {
+      applyRippleShift(trackForStart, plan.shiftFrom, plan.shiftBy)
+      return {
+        startFrame: plan.startFrame,
+        endFrame: plan.endFrame,
+        trimmed: placedLength < length,
+      }
     }
   }
 
@@ -455,8 +617,10 @@ const creator: StateCreator<
       state.aspectRatio = data.aspectRatio
       state.width = data.width
       state.height = data.height
+      state.magnetEnabled = Boolean(data.magnet)
       state.tracks = data.tracks
       trimClipsToTimeline(state)
+      compactTracksIfMagnet(state)
       const maxEnd = getMaxClipEndFrame(state.tracks)
       state.durationInFrames = clampTimelineDuration(
         maxEnd > 0 ? maxEnd : data.durationInFrames,
@@ -488,7 +652,11 @@ const creator: StateCreator<
           state.aspectRatio = composition.aspectRatio as AspectRatio
           state.width = composition.width
           state.height = composition.height
+          if (typeof composition.magnet === "boolean") {
+            state.magnetEnabled = composition.magnet
+          }
           trimClipsToTimeline(state)
+          compactTracksIfMagnet(state)
           const maxEnd = getMaxClipEndFrame(state.tracks)
           state.durationInFrames = clampTimelineDuration(
             maxEnd > 0 ? maxEnd : composition.durationInFrames,
@@ -645,6 +813,17 @@ const creator: StateCreator<
     set(() => ({ ...initialState }))
   },
 
+  setMagnetEnabled: (enabled) => {
+    set((state) => {
+      if (state.magnetEnabled === enabled) return
+      state.magnetEnabled = enabled
+      if (enabled) {
+        compactTracksIfMagnet(state)
+        recomputeDuration(state)
+      }
+    })
+  },
+
   addTrack: (type, name) => {
     const id = uuidv4()
     set((state) => {
@@ -743,6 +922,7 @@ const creator: StateCreator<
     width,
     height,
     startFrame,
+    ripple,
   }) => {
     const id = uuidv4()
     const requestedLength = Math.max(1, Math.floor(durationInFrames))
@@ -755,6 +935,7 @@ const creator: StateCreator<
         startFrame,
         durationInFrames,
         existing,
+        ripple,
       )
       if (!placement) return
       const track = existing ?? findOrCreateTrack(state, "video")
@@ -787,12 +968,20 @@ const creator: StateCreator<
         heightRatio: 1,
       }
       track.clips.push(clip)
+      compactTracksIfMagnet(state, [track.id])
       recomputeDuration(state)
     })
     return finishAddedClip(get().tracks, id, requestedLength)
   },
 
-  addAudioClip: ({ trackId, url, fileName, durationInFrames, startFrame }) => {
+  addAudioClip: ({
+    trackId,
+    url,
+    fileName,
+    durationInFrames,
+    startFrame,
+    ripple,
+  }) => {
     const id = uuidv4()
     const requestedLength = Math.max(1, Math.floor(durationInFrames))
     set((state) => {
@@ -804,6 +993,7 @@ const creator: StateCreator<
         startFrame,
         durationInFrames,
         existing,
+        ripple,
       )
       if (!placement) return
       const track = existing ?? findOrCreateTrack(state, "audio")
@@ -823,6 +1013,7 @@ const creator: StateCreator<
         fadeOutFrames: 0,
       }
       track.clips.push(clip)
+      compactTracksIfMagnet(state, [track.id])
       recomputeDuration(state)
     })
     return finishAddedClip(get().tracks, id, requestedLength)
@@ -833,6 +1024,7 @@ const creator: StateCreator<
     text,
     durationInFrames,
     startFrame,
+    ripple,
     fontSize,
     color,
     fontFamily,
@@ -855,6 +1047,7 @@ const creator: StateCreator<
         startFrame ?? state.currentFrame,
         durationInFrames,
         existing,
+        ripple,
       )
       if (!placement) return
       const track = existing ?? findOrCreateTrack(state, "text")
@@ -883,6 +1076,7 @@ const creator: StateCreator<
         heightRatio: heightRatio ?? 0.18,
       }
       track.clips.push(clip)
+      compactTracksIfMagnet(state, [track.id])
       recomputeDuration(state)
     })
     return finishAddedClip(get().tracks, id, requestedLength)
@@ -896,6 +1090,7 @@ const creator: StateCreator<
     width,
     height,
     startFrame,
+    ripple,
   }) => {
     const id = uuidv4()
     const requestedLength = Math.max(1, Math.floor(durationInFrames))
@@ -908,6 +1103,7 @@ const creator: StateCreator<
         startFrame,
         durationInFrames,
         existing,
+        ripple,
       )
       if (!placement) return
       const track = existing ?? findOrCreateTrack(state, "image")
@@ -939,6 +1135,7 @@ const creator: StateCreator<
         heightRatio: 1,
       }
       track.clips.push(clip)
+      compactTracksIfMagnet(state, [track.id])
       recomputeDuration(state)
     })
     return finishAddedClip(get().tracks, id, requestedLength)
@@ -981,41 +1178,37 @@ const creator: StateCreator<
           clip.startFrame = clampedStart
           clip.endFrame = clampedEnd
         }
+        compactTracksIfMagnet(state, [track.id])
         recomputeDuration(state)
       }
     })
   },
 
   moveClip: (clipId, deltaFrames) => {
-    const before = findClip(get().tracks, clipId)
     set((state) => {
       const found = findClip(state.tracks, clipId)
       if (!found) return
       const { track, clip } = found
       const length = clip.endFrame - clip.startFrame
       const requested = Math.max(0, clip.startFrame + deltaFrames)
-      const slot = findNonOverlappingSlot(
-        track,
-        requested,
-        length,
-        state.fps,
-        clip.id,
-      )
-      if (!slot) return
-      clip.startFrame = slot.startFrame
-      clip.endFrame = slot.endFrame
+      const maxFrame = maxTimelineFrames(state.fps)
+      const placed = clampClipMove(requested, length, state.fps)
+      if (
+        hasTrackClipOverlap(track, placed.startFrame, placed.endFrame, clip.id)
+      ) {
+        return
+      }
+      if (
+        requested + length > maxFrame ||
+        placed.endFrame - placed.startFrame !== length
+      ) {
+        notifyTimelineCap()
+      }
+      clip.startFrame = placed.startFrame
+      clip.endFrame = placed.endFrame
+      compactTracksIfMagnet(state, [track.id])
       recomputeDuration(state)
     })
-    if (!before) return
-    const after = findClip(get().tracks, clipId)
-    if (!after) return
-    const length = before.clip.endFrame - before.clip.startFrame
-    const requested = Math.max(0, before.clip.startFrame + deltaFrames)
-    const maxFrame = maxTimelineFrames(get().fps)
-    const hitCap =
-      requested + length > maxFrame ||
-      after.clip.endFrame - after.clip.startFrame !== length
-    if (hitCap) notifyTimelineCap()
   },
 
   moveClipToTrack: (clipId, targetTrackId, newStartFrame) => {
@@ -1030,15 +1223,18 @@ const creator: StateCreator<
 
       const length = clip.endFrame - clip.startFrame
       const requested = Math.max(0, Math.floor(newStartFrame))
-      const slot = findNonOverlappingSlot(
-        target,
-        requested,
-        length,
-        state.fps,
-        clip.id,
-      )
+      const ripplePlan =
+        sourceTrack.id === target.id
+          ? null
+          : planRippleInsert(target, requested, length, state.fps)
+      const slot = ripplePlan
+        ? { startFrame: ripplePlan.startFrame, endFrame: ripplePlan.endFrame }
+        : findNonOverlappingSlot(target, requested, length, state.fps, clip.id)
       if (!slot) return
 
+      if (ripplePlan) {
+        applyRippleShift(target, ripplePlan.shiftFrom, ripplePlan.shiftBy)
+      }
       sourceTrack.clips.splice(clipIndex, 1)
       const maxFrame = maxTimelineFrames(state.fps)
       const capped =
@@ -1048,10 +1244,97 @@ const creator: StateCreator<
       clip.endFrame = slot.endFrame
       clip.trackId = target.id
       target.clips.push(clip)
+      compactTracksIfMagnet(state, [sourceTrack.id, target.id])
       pruneEmpty(state)
       recomputeDuration(state)
       ok = true
       if (capped) notifyTimelineCap()
+    })
+    return ok
+  },
+
+  insertClipOnTrack: (clipId, targetTrackId, insertFrame) => {
+    let ok = false
+    set((state) => {
+      const found = findClip(state.tracks, clipId)
+      if (!found) return
+      const { track: sourceTrack, clip, clipIndex } = found
+      const target = state.tracks.find((t) => t.id === targetTrackId)
+      if (!target || target.type !== clip.type) return
+
+      const length = Math.max(1, clip.endFrame - clip.startFrame)
+      const insertStart = Math.max(0, Math.floor(insertFrame))
+      const insertEnd = insertStart + length
+      const maxFrame = maxTimelineFrames(state.fps)
+      if (insertEnd > maxFrame) {
+        notifyTimelineCap()
+        return
+      }
+
+      const sameTrack = sourceTrack.id === target.id
+      const oldStart = clip.startFrame
+      const siblings = target.clips
+        .filter((c) => c.id !== clip.id)
+        .map((c) => ({
+          id: c.id,
+          startFrame: c.startFrame,
+          endFrame: c.endFrame,
+        }))
+        .sort((a, b) => a.startFrame - b.startFrame)
+
+      const later = siblings.filter((c) => c.startFrame >= insertStart)
+      if (later.length > 0) {
+        if (sameTrack && oldStart > insertStart) {
+          const between = later.filter((c) => c.startFrame < oldStart)
+          if (between.length > 0) {
+            const shiftBetween = Math.max(0, insertEnd - between[0].startFrame)
+            for (const c of between) {
+              c.startFrame += shiftBetween
+              c.endFrame += shiftBetween
+            }
+          }
+          let cursor = insertEnd
+          for (const c of later) {
+            if (c.startFrame < cursor) {
+              const delta = cursor - c.startFrame
+              c.startFrame += delta
+              c.endFrame += delta
+            }
+            cursor = Math.max(cursor, c.endFrame)
+          }
+        } else {
+          const shiftBy = Math.max(0, insertEnd - later[0].startFrame)
+          for (const c of later) {
+            c.startFrame += shiftBy
+            c.endFrame += shiftBy
+          }
+        }
+
+        const maxShiftedEnd = Math.max(...later.map((c) => c.endFrame))
+        if (maxShiftedEnd > maxFrame) {
+          notifyTimelineCap()
+          return
+        }
+      }
+
+      const nextById = new Map(siblings.map((c) => [c.id, c]))
+      for (const c of target.clips) {
+        const updated = nextById.get(c.id)
+        if (updated) {
+          c.startFrame = updated.startFrame
+          c.endFrame = updated.endFrame
+        }
+      }
+
+      sourceTrack.clips.splice(clipIndex, 1)
+      clip.startFrame = insertStart
+      clip.endFrame = insertEnd
+      clip.trackId = target.id
+      target.clips.push(clip)
+      compactTracksIfMagnet(state, [sourceTrack.id, target.id])
+      pruneEmpty(state)
+      recomputeDuration(state)
+      ok = true
     })
     return ok
   },
@@ -1088,8 +1371,62 @@ const creator: StateCreator<
       state.tracks.splice(clamped, 0, newTrack)
       createdId = newTrack.id
 
+      compactTracksIfMagnet(state, [sourceTrack.id])
       pruneEmpty(state)
       recomputeDuration(state)
+    })
+    return createdId
+  },
+
+  duplicateClip: (clipId) => {
+    const newId = uuidv4()
+    let createdId: string | null = null
+    set((state) => {
+      const found = findClip(state.tracks, clipId)
+      if (!found) return
+      const { track, clip, clipIndex } = found
+      const requestedLength = Math.max(1, clip.endFrame - clip.startFrame)
+      const desiredStart = clip.endFrame
+      const placed = clampClipEnd(
+        desiredStart,
+        desiredStart + requestedLength,
+        state.fps,
+      )
+      if (!placed) {
+        notifyTimelineCap()
+        return
+      }
+      const placedLength = placed.endFrame - placed.startFrame
+
+      const maxFrame = maxTimelineFrames(state.fps)
+      const later = track.clips.filter(
+        (c) => c.id !== clip.id && c.startFrame >= placed.startFrame,
+      )
+      if (later.length > 0) {
+        const firstLaterStart = Math.min(...later.map((c) => c.startFrame))
+        const shiftBy = Math.max(0, placed.endFrame - firstLaterStart)
+        const lastLaterEnd = Math.max(...later.map((c) => c.endFrame))
+        if (lastLaterEnd + shiftBy > maxFrame) {
+          notifyTimelineCap()
+          return
+        }
+        applyRippleShift(track, placed.startFrame, shiftBy)
+      }
+      if (placedLength < requestedLength) {
+        notifyTimelineCap()
+      }
+
+      const duplicate = cloneClipForDuplicate(
+        clip,
+        newId,
+        placed.startFrame,
+        placed.endFrame,
+      )
+      track.clips.splice(clipIndex + 1, 0, duplicate)
+      state.selection.clipIds = [newId]
+      compactTracksIfMagnet(state, [track.id])
+      recomputeDuration(state)
+      createdId = newId
     })
     return createdId
   },
@@ -1126,6 +1463,7 @@ const creator: StateCreator<
           )
         }
       }
+      compactTracksIfMagnet(state, [track.id])
       recomputeDuration(state)
     })
   },
@@ -1173,21 +1511,27 @@ const creator: StateCreator<
       }
 
       track.clips.splice(clipIndex, 1, leftClip, rightClip)
+      compactTracksIfMagnet(state, [track.id])
     })
   },
 
   deleteClip: (clipId) => {
     set((state) => {
+      let affectedTrackId: string | null = null
       for (const track of state.tracks) {
         const idx = track.clips.findIndex((c) => c.id === clipId)
         if (idx >= 0) {
           track.clips.splice(idx, 1)
+          affectedTrackId = track.id
           break
         }
       }
       state.selection.clipIds = state.selection.clipIds.filter(
         (id) => id !== clipId,
       )
+      if (affectedTrackId) {
+        compactTracksIfMagnet(state, [affectedTrackId])
+      }
       pruneEmpty(state)
       recomputeDuration(state)
     })

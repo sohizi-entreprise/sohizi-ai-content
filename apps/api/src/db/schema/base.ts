@@ -941,6 +941,7 @@ export const videoCompositions = pgTable(
       .$type<AspectRatio>(),
     width: integer("width").default(1920).notNull(),
     height: integer("height").default(1080).notNull(),
+    magnet: boolean("magnet").default(false).notNull(),
     version: integer("version").default(1).notNull(),
     ...timestamps,
   },

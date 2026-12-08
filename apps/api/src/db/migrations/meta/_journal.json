@@ -470,6 +470,13 @@
       "when": 1795370200000,
       "tag": "0066_catalog_skills_and_default_project_skills",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1795456600000,
+      "tag": "0067_video_composition_magnet",
+      "breakpoints": true
     }
   ]
 }

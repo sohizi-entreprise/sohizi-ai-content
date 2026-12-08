@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { MAX_BATCH_OPERATIONS, batchEdit } from "./requests"
-import { diffStateToBatchOps } from "./transforms"
+import { diffStateToBatchOps, serverToHydration } from "./transforms"
 import { useVideoEditorStore } from "./store/editor-store"
 import type { BatchOperation } from "./requests"
 
@@ -96,6 +96,39 @@ describe("diffStateToBatchOps on FPS change", () => {
           fps: 60,
           durationInFrames: 6500,
         },
+      },
+    ])
+  })
+
+  it("round-trips magnet through serverToHydration and emits update_composition when toggled", () => {
+    const hydrated = serverToHydration({
+      composition: {
+        id: "comp-1",
+        projectId: "proj-1",
+        fileNodeId: "file-1",
+        fps: 30,
+        durationInFrames: 900,
+        aspectRatio: "16:9",
+        width: 1920,
+        height: 1080,
+        magnet: true,
+        version: 1,
+        createdAt: "2026-01-01T00:00:00Z",
+        updatedAt: "2026-01-01T00:00:00Z",
+      },
+      tracks: [],
+    })
+    expect(hydrated.magnet).toBe(true)
+
+    const ops = diffStateToBatchOps(
+      { ...hydrated, magnet: false },
+      { ...hydrated, magnet: true },
+    )
+    expect(ops).toEqual([
+      {
+        op: "update_composition",
+        compositionId: "comp-1",
+        patch: { magnet: true },
       },
     ])
   })

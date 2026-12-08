@@ -92,6 +92,7 @@ export const createComposition = async (
     aspectRatio: input.aspectRatio,
     width: input.width,
     height: input.height,
+    magnet: input.magnet,
   })
 }
 

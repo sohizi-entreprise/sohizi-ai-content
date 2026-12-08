@@ -29,7 +29,7 @@ import { ORDER_GAP } from "../file-system/repo"
 import { FileNodeUniqueConstraintError } from "../file-system/repo"
 import { expireAssets } from "./asset-retention"
 import { classifyFileKindFromAsset } from "../file-system/file-kind"
-import { joinLtree, normalizeFileNodeName } from "../file-system/utils"
+import { joinLtree, normalizeAssetFileNodeName } from "../file-system/utils"
 import { DatabaseError } from "pg"
 import { mergeAssetFileNodeMetadata } from "./file-node-metadata"
 import {
@@ -134,7 +134,7 @@ export const createAssetWithFileNode = async (
     storageKey,
     filePosition,
   } = payload
-  const normalizedName = normalizeFileNodeName(name, false)
+  const normalizedName = normalizeAssetFileNodeName(name)
   if (!normalizedName) throw new Error("Invalid file name")
 
   const result = await db.transaction(async (tx) => {
@@ -864,7 +864,7 @@ export const attachAssetToFileNode = async ({
       throw new Error("Folder not found")
     }
     const rawName = customFileName?.trim() || asset.name
-    const fileName = normalizeFileNodeName(rawName, false)
+    const fileName = normalizeAssetFileNodeName(rawName)
     if (!fileName) throw new Error("Invalid file name")
     const kind = classifyFileKindFromAsset(
       asset.type,
@@ -951,7 +951,7 @@ export const attachAssetsToFileNodes = async ({
     }
 
     const fileNodeRows = orderedAssets.map((asset, index) => {
-      const fileName = normalizeFileNodeName(asset.name, false)
+      const fileName = normalizeAssetFileNodeName(asset.name)
       if (!fileName) throw new Error("Invalid file name")
       const kind = classifyFileKindFromAsset(
         asset.type,

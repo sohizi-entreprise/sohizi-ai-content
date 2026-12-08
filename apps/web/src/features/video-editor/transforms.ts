@@ -267,6 +267,7 @@ export type HydrationData = {
   aspectRatio: AspectRatio
   width: number
   height: number
+  magnet?: boolean
   tracks: Array<Track>
 }
 
@@ -279,6 +280,7 @@ export function serverToHydration(res: LoadCompositionResponse): HydrationData {
     aspectRatio: res.composition.aspectRatio as AspectRatio,
     width: res.composition.width,
     height: res.composition.height,
+    magnet: Boolean(res.composition.magnet),
     tracks: res.tracks.flatMap((track) => {
       const stored = serverTrackToStore(track)
       return stored ? [stored] : []
@@ -337,6 +339,7 @@ type DiffableState = {
   aspectRatio: AspectRatio
   width: number
   height: number
+  magnet?: boolean
   tracks: Array<Track>
 }
 
@@ -351,6 +354,7 @@ export function diffableSnapshotsEqual(
     a.aspectRatio === b.aspectRatio &&
     a.width === b.width &&
     a.height === b.height &&
+    Boolean(a.magnet) === Boolean(b.magnet) &&
     isEqualValue(a.tracks, b.tracks)
   )
 }
@@ -406,6 +410,8 @@ export function diffStateToBatchOps(
     compositionPatch.aspectRatio = next.aspectRatio
   if (prev.width !== next.width) compositionPatch.width = next.width
   if (prev.height !== next.height) compositionPatch.height = next.height
+  if (Boolean(prev.magnet) !== Boolean(next.magnet))
+    compositionPatch.magnet = Boolean(next.magnet)
 
   if (Object.keys(compositionPatch).length > 0) {
     ops.push({

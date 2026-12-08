@@ -19,6 +19,25 @@ export function useVideoEditorHotkeys() {
         if (selection.clipIds.length === 0) return
         e.preventDefault()
         for (const id of [...selection.clipIds]) deleteClip(id)
+        return
+      }
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "d") {
+        const { selection, duplicateClip, selectClip } =
+          useVideoEditorStore.getState()
+        if (selection.clipIds.length === 0) return
+        e.preventDefault()
+        const newIds: Array<string> = []
+        for (const id of [...selection.clipIds]) {
+          const createdId = duplicateClip(id)
+          if (createdId) newIds.push(createdId)
+        }
+        if (newIds.length > 1) {
+          selectClip(newIds[0], false)
+          for (let i = 1; i < newIds.length; i += 1) {
+            selectClip(newIds[i], true)
+          }
+        }
       }
     }
 

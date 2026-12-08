@@ -14,6 +14,7 @@ export type ServerComposition = {
   aspectRatio: string
   width: number
   height: number
+  magnet?: boolean
   version: number
   createdAt: string
   updatedAt: string
@@ -66,6 +67,7 @@ export type UpdateCompositionInput = {
   aspectRatio?: string
   width?: number
   height?: number
+  magnet?: boolean
 }
 
 export type BatchOperation =
