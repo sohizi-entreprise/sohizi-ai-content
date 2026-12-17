@@ -9,6 +9,7 @@
   "scripts": {
     "dev:web": "bun run --filter @sohizi/web dev",
     "dev:site": "bun run --filter @sohizi/site dev",
+    "dev:shorts": "bun run --filter @sohizi/shorts-web dev",
     "dev:api": "bun run --filter @sohizi/api dev",
     "dev:cloudflare": "bun run --filter @sohizi/cloudflare dev",
     "lint": "eslint .",

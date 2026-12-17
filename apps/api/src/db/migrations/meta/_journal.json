@@ -477,6 +477,13 @@
       "when": 1795456600000,
       "tag": "0067_video_composition_magnet",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1795543000000,
+      "tag": "0068_hf_videos_schema",
+      "breakpoints": true
     }
   ]
 }

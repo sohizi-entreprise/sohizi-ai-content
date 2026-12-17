@@ -7,7 +7,7 @@ import {
   sweepBillingWallets,
   reconcileStripeBilling,
 } from "@/features/billing/inngest"
-import { sweepExpiredArtifacts } from "@/features/ai/agent/core/artifact-expiration"
+import { sweepExpiredArtifacts } from "@/agent/harness/film-studio/artifact-expiration"
 import { sweepExpiredAssets } from "@/features/media-engine/asset-expiration"
 
 export { inngest } from "./client"

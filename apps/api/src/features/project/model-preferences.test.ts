@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test"
 import { loadPreferences } from "@/catalog/preferences"
-import { mainAgentPrompt } from "@/features/ai/agent/prompts"
+import { mainAgentPrompt } from "@/agent/harness/film-studio/prompts"
 import {
   buildModelPreferencesPrompt,
   computePreferenceCostAndEstimate,

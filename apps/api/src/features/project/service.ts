@@ -13,9 +13,8 @@ import {
   calculateTextCredits,
   withBillingStream,
 } from "@/features/billing"
-import { estimateInputTokens } from "../ai/agent/utils/estimate-token"
-import { createBillableLlmClient } from "../ai/agent/utils/llm-client"
-import { streamEvents } from "../ai/agent/utils/llm-response"
+import { estimateInputTokens, streamEvents } from "@/agent/runtime"
+import { createBillableLlmClient } from "@/agent/harness/film-studio"
 import * as chatService from "../chat/service"
 import { getResolvedTextModel } from "../models/repo"
 import { getRandomFallbackIdea } from "./fallback-ideas"

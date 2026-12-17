@@ -13,17 +13,21 @@ import {
 import {
   isAbortedByUser,
   type ReasoningEffort,
-} from "../ai/agent/utils/llm-client"
-import { BadRequest } from "../error"
-import { Session } from "../ai/agent/core/session"
-import { v4 as uuidv4 } from "uuid"
-import { CheckpointPersistence } from "../ai/agent/core/persistence"
-import { createAgentFromDefinition } from "../ai/agent/core/agent-factory"
-import {
+  Session,
+  CheckpointPersistence,
+  createAgentFromDefinition,
   getAgentDefinition,
   type AgentName,
-} from "../ai/agent/core/agent-registry"
-import { generateTitle } from "../ai/agent/utils/generate-title"
+  generateTitle,
+  textFromAgentChunk,
+  withAgentTrace,
+} from "@/agent/harness/film-studio"
+import {
+  durableSystemMessage,
+  extractTextFromUserMessage,
+} from "@/agent/runtime"
+import { BadRequest } from "../error"
+import { v4 as uuidv4 } from "uuid"
 import {
   broadcastCancellation,
   createCancellableController,
@@ -48,9 +52,6 @@ import {
   editorContextSchema,
   type EditorContext,
 } from "./editor-context"
-import { durableSystemMessage } from "../ai/agent/core/system-persist"
-import { extractTextFromUserMessage } from "../ai/agent/utils/message-content"
-import { textFromAgentChunk, withAgentTrace } from "../ai/agent/utils/tracing"
 import modelsTracker from "@/catalog/models-tracker"
 
 const activeAgentRuns = new Set<Promise<void>>()

@@ -20,11 +20,13 @@ import { InsufficientCreditsError } from "@/features/billing"
 import { stripeWebhookRoutes } from "@/features/billing/stripe"
 import { NameConflictError } from "@/features/skill-market"
 import { waitForActiveAgentRuns } from "@/features/chat/service"
+import { hfVideosRoutes } from "./hf-videos"
 
 const corsConfig = {
   origin: [
     "http://localhost:3000",
     "http://localhost:3001",
+    "http://localhost:3002",
     process.env.FRONTEND_URL,
     process.env.FRONTEND_URL?.replace("//app.", "//www."),
   ].filter((value): value is string => Boolean(value)),
@@ -196,9 +198,11 @@ const app = new Elysia()
   .use(routes.skillMarketRoutes)
   .use(routes.feedbackRoutes)
   .use(routes.adminRoutes)
+  .use(hfVideosRoutes)
   .listen({
     port: 3030,
     hostname: "0.0.0.0",
+    idleTimeout: 255,
   })
 
 console.log(
