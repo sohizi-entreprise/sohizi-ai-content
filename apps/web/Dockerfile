@@ -10,6 +10,7 @@ COPY bun.lock bun.lock
 
 COPY /apps/web/package.json ./apps/web/package.json
 COPY /packages/eslint-config/package.json ./packages/eslint-config/package.json
+COPY /packages/account/package.json ./packages/account/package.json
 COPY /packages/analytics/package.json ./packages/analytics/package.json
 COPY /packages/ui/package.json ./packages/ui/package.json
 COPY /packages/video-composition/package.json ./packages/video-composition/package.json
@@ -24,6 +25,7 @@ COPY /apps/web/vite.config.ts ./apps/web/vite.config.ts
 COPY /apps/web/tsconfig.json ./apps/web/tsconfig.json
 COPY /packages/ui/src ./packages/ui/src
 COPY /packages/ui/tsconfig.json ./packages/ui/tsconfig.json
+COPY /packages/account/src ./packages/account/src
 COPY /packages/analytics/src ./packages/analytics/src
 COPY /packages/video-composition/src ./packages/video-composition/src
 COPY /packages/video-composition/tsconfig.json ./packages/video-composition/tsconfig.json

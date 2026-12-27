@@ -12,7 +12,14 @@ export type {
   BillingLedgerKind,
 }
 
-export type Credits = bigint
+declare const microcreditsBrand: unique symbol
+
+/**
+ * An amount in the wallet's unit: 1 credit = 1,000,000 microcredits. Branded so
+ * that a number of whole credits cannot be charged or granted by mistake; make
+ * one with `usdToMicrocredits` or `creditsToMicrocredits`.
+ */
+export type Microcredits = bigint & { readonly [microcreditsBrand]: true }
 
 export interface BillableContext {
   organizationId: string
@@ -24,13 +31,13 @@ export interface BillableContext {
 
 export interface BillableResult<TOutput> {
   output: TOutput
-  actualCredits: Credits
+  actualCredits: Microcredits
   providerCostUsd?: number
   metadata?: Record<string, unknown>
 }
 
 export interface BillableStreamSettlement {
-  actualCredits: Credits
+  actualCredits: Microcredits
   providerCostUsd?: number
   metadata?: Record<string, unknown>
 }
@@ -47,7 +54,7 @@ export interface Billable<TInput, TOutput> {
   operation: string
   timeoutMs: number
   ttlMs?: number
-  estimateCost(input: TInput): Credits | Promise<Credits>
+  estimateCost(input: TInput): Microcredits | Promise<Microcredits>
   execute(input: TInput, ctx: BillableContext): Promise<BillableResult<TOutput>>
   idempotencyKey(
     input: TInput,
@@ -70,7 +77,7 @@ export interface BillableStream<TInput, TChunk> {
   operation: string
   timeoutMs: number
   ttlMs?: number
-  estimateCost(input: TInput): Credits | Promise<Credits>
+  estimateCost(input: TInput): Microcredits | Promise<Microcredits>
   stream(
     input: TInput,
     signal: AbortSignal,
@@ -79,7 +86,7 @@ export interface BillableStream<TInput, TChunk> {
    * Inspect a chunk and, if it carries final usage/cost information, return
    * the actual credits to settle. Return `null` for non-terminal chunks.
    */
-  terminalCredits(chunk: TChunk): Credits | null
+  terminalCredits(chunk: TChunk): Microcredits | null
   /**
    * Optional richer settlement hook that can also provide `providerCostUsd`
    * and settlement `metadata` alongside `actualCredits`. When implemented,
@@ -105,7 +112,7 @@ export interface BillableAsync<TInput, TJobHandle> {
   operation: string
   timeoutMs: number
   ttlMs?: number
-  estimateCost(input: TInput): Credits | Promise<Credits>
+  estimateCost(input: TInput): Microcredits | Promise<Microcredits>
   submit(input: TInput, ctx: BillableContext): Promise<TJobHandle>
   idempotencyKey(
     input: TInput,
@@ -121,7 +128,7 @@ export interface ReserveInput {
   organizationId: string
   userId?: string | null
   operation: string
-  estimatedCredits: Credits
+  estimatedCredits: Microcredits
   ttlMs: number
   idempotencyKey: string
   /** When set, used as the reservation primary key instead of a generated UUID. */
@@ -131,7 +138,7 @@ export interface ReserveInput {
 
 export interface SettleInput {
   reservationId: string
-  actualCredits: Credits
+  actualCredits: Microcredits
   providerCostUsd?: number
   metadata?: Record<string, unknown>
 }

@@ -8,7 +8,7 @@
 import * as repo from "./repo"
 import type {
   BillingReservation,
-  Credits,
+  Microcredits,
   ReserveInput,
   SettleInput,
 } from "./types"
@@ -28,7 +28,7 @@ export class BillingService {
    */
   async topup(input: {
     organizationId: string
-    amount: Credits
+    amount: Microcredits
     idempotencyKey: string
     source?: "balance" | "payg"
     metadata?: Record<string, unknown>
@@ -39,7 +39,7 @@ export class BillingService {
   /** Credit the pooled PAYG balance after payment and entitlement checks. */
   async grantPaygCredits(input: {
     organizationId: string
-    amount: Credits
+    amount: Microcredits
     idempotencyKey: string
     purchasedAt?: Date
     metadata?: Record<string, unknown>
@@ -49,12 +49,17 @@ export class BillingService {
 
   async grantSubscriptionCredits(input: {
     organizationId: string
-    amount: Credits
+    amount: Microcredits
     periodEnd: Date
     idempotencyKey: string
     metadata?: Record<string, unknown>
   }): Promise<bigint> {
     return repo.grantSubscriptionCredits(input)
+  }
+
+  /** Whether a grant with this key exists, whatever its amount. */
+  async hasGrant(idempotencyKey: string): Promise<boolean> {
+    return repo.hasGrant(idempotencyKey)
   }
 
   async revokePaygGrant(input: {

@@ -28,10 +28,18 @@ import {
   BillingTimeoutError,
   BillableConfigError,
 } from "../index"
-import type { Billable, BillableAsync, BillableStream } from "../types"
+import type {
+  Billable,
+  BillableAsync,
+  BillableStream,
+  Microcredits,
+} from "../types"
 import { billingContext } from "../index"
 import { hasPaidAccess, stripeWebhookRoutes } from "../stripe"
 import Stripe from "stripe"
+
+/** The wallet only does integer math, so small amounts keep these tests readable. */
+const micro = (amount: bigint) => amount as Microcredits
 
 const billing = new BillingService()
 
@@ -58,7 +66,7 @@ afterAll(async () => {
 async function seedBalance(orgId: string, amount: bigint): Promise<void> {
   await billing.topup({
     organizationId: orgId,
-    amount,
+    amount: micro(amount),
     idempotencyKey: `seed:${orgId}:${randomUUID()}`,
   })
 }
@@ -66,7 +74,7 @@ async function seedBalance(orgId: string, amount: bigint): Promise<void> {
 async function seedPayg(orgId: string, amount: bigint, key = randomUUID()) {
   return billing.grantPaygCredits({
     organizationId: orgId,
-    amount,
+    amount: micro(amount),
     idempotencyKey: `payg:${key}`,
   })
 }
@@ -132,7 +140,7 @@ describe("BillingService.getBalance / topup", () => {
     const org = await newOrg()
     const after = await billing.topup({
       organizationId: org,
-      amount: 1000n,
+      amount: micro(1000n),
       idempotencyKey: `topup:${org}:1`,
     })
     expect(after).toBe(1000n)
@@ -222,7 +230,7 @@ describe("BillingService.reserve", () => {
     const res = await billing.reserve({
       organizationId: org,
       operation: "test.op",
-      estimatedCredits: 100n,
+      estimatedCredits: micro(100n),
       ttlMs: 60_000,
       idempotencyKey: `r:${randomUUID()}`,
     })
@@ -238,7 +246,7 @@ describe("BillingService.reserve", () => {
       billing.reserve({
         organizationId: org,
         operation: "test.op",
-        estimatedCredits: 100n,
+        estimatedCredits: micro(100n),
         ttlMs: 60_000,
         idempotencyKey: `r:${randomUUID()}`,
       }),
@@ -253,14 +261,14 @@ describe("BillingService.reserve", () => {
     const r1 = await billing.reserve({
       organizationId: org,
       operation: "test.op",
-      estimatedCredits: 200n,
+      estimatedCredits: micro(200n),
       ttlMs: 60_000,
       idempotencyKey: key,
     })
     const r2 = await billing.reserve({
       organizationId: org,
       operation: "test.op",
-      estimatedCredits: 200n,
+      estimatedCredits: micro(200n),
       ttlMs: 60_000,
       idempotencyKey: key,
     })
@@ -270,7 +278,7 @@ describe("BillingService.reserve", () => {
 
   test("50 parallel reserves on a balance of 10x estimate succeed exactly 10 times", async () => {
     const org = await newOrg()
-    const estimate = 100n
+    const estimate = micro(100n)
     await seedBalance(org, estimate * 10n)
 
     const results = await Promise.allSettled(
@@ -308,7 +316,7 @@ describe("BillingService.settle", () => {
     const res = await billing.reserve({
       organizationId: org,
       operation: "test.under",
-      estimatedCredits: 200n,
+      estimatedCredits: micro(200n),
       ttlMs: 60_000,
       idempotencyKey: `r:${randomUUID()}`,
     })
@@ -316,7 +324,7 @@ describe("BillingService.settle", () => {
 
     const settled = await billing.settle({
       reservationId: res.id,
-      actualCredits: 70n,
+      actualCredits: micro(70n),
     })
     expect(settled.status).toBe("settled")
     expect(await billing.getBalance(org)).toBe(430n)
@@ -328,12 +336,12 @@ describe("BillingService.settle", () => {
     const res = await billing.reserve({
       organizationId: org,
       operation: "test.over",
-      estimatedCredits: 100n,
+      estimatedCredits: micro(100n),
       ttlMs: 60_000,
       idempotencyKey: `r:${randomUUID()}`,
     })
     // balance = 400
-    await billing.settle({ reservationId: res.id, actualCredits: 250n })
+    await billing.settle({ reservationId: res.id, actualCredits: micro(250n) })
     // total debit = 250, balance = 250
     expect(await billing.getBalance(org)).toBe(250n)
   })
@@ -344,14 +352,14 @@ describe("BillingService.settle", () => {
     const res = await billing.reserve({
       organizationId: org,
       operation: "test.overage",
-      estimatedCredits: 100n,
+      estimatedCredits: micro(100n),
       ttlMs: 60_000,
       idempotencyKey: `r:${randomUUID()}`,
     })
     // balance is exactly 0 after reserve
     expect(await billing.getBalance(org)).toBe(0n)
 
-    await billing.settle({ reservationId: res.id, actualCredits: 250n })
+    await billing.settle({ reservationId: res.id, actualCredits: micro(250n) })
     expect(await billing.getBalance(org)).toBe(0n) // never goes negative
     expect(await countLedger(org, "overage_uncovered")).toBe(1)
   })
@@ -362,19 +370,19 @@ describe("BillingService.settle", () => {
     const res = await billing.reserve({
       organizationId: org,
       operation: "test.dbl",
-      estimatedCredits: 100n,
+      estimatedCredits: micro(100n),
       ttlMs: 60_000,
       idempotencyKey: `r:${randomUUID()}`,
     })
-    await billing.settle({ reservationId: res.id, actualCredits: 50n })
+    await billing.settle({ reservationId: res.id, actualCredits: micro(50n) })
     const balanceAfter = await billing.getBalance(org)
     await expect(
-      billing.settle({ reservationId: res.id, actualCredits: 50n }),
+      billing.settle({ reservationId: res.id, actualCredits: micro(50n) }),
     ).rejects.toBeInstanceOf(ReservationExpiredError)
     expect(await billing.getBalance(org)).toBe(balanceAfter)
   })
 
-  test("persists providerCostUsd, chargedCredits, and chargedCostUsd in reservation and ledger metadata across under-spend, exact-spend, and overage", async () => {
+  test("persists providerCostUsd, chargedMicrocredits, and chargedCostUsd in reservation and ledger metadata across under-spend, exact-spend, and overage", async () => {
     const org = await newOrg()
     await seedBalance(org, 300n)
 
@@ -382,14 +390,14 @@ describe("BillingService.settle", () => {
     const underRes = await billing.reserve({
       organizationId: org,
       operation: "test.meta.under",
-      estimatedCredits: 100n,
+      estimatedCredits: micro(100n),
       ttlMs: 60_000,
       idempotencyKey: `r:${randomUUID()}`,
       metadata: { requestId: "req-1" },
     })
     const settledUnder = await billing.settle({
       reservationId: underRes.id,
-      actualCredits: 60n,
+      actualCredits: micro(60n),
       providerCostUsd: 0.144,
       metadata: { vendor: "wavespeed" },
     })
@@ -397,8 +405,9 @@ describe("BillingService.settle", () => {
       requestId: "req-1",
       vendor: "wavespeed",
       providerCostUsd: 0.144,
-      chargedCredits: 60,
-      chargedCostUsd: 0.18,
+      chargedMicrocredits: 60,
+      chargedCostUsd: 0.0000006,
+      usdPerCredit: 0.01,
     })
     const [underLedger] = await db
       .select()
@@ -412,30 +421,32 @@ describe("BillingService.settle", () => {
     expect(underLedger.metadata).toEqual({
       vendor: "wavespeed",
       providerCostUsd: 0.144,
-      chargedCredits: 60,
-      chargedCostUsd: 0.18,
+      chargedMicrocredits: 60,
+      chargedCostUsd: 0.0000006,
+      usdPerCredit: 0.01,
     })
 
     // 2. Exact-spend (diff === 0n) with undefined providerCostUsd
     const exactRes = await billing.reserve({
       organizationId: org,
       operation: "test.meta.exact",
-      estimatedCredits: 50n,
+      estimatedCredits: micro(50n),
       ttlMs: 60_000,
       idempotencyKey: `r:${randomUUID()}`,
       metadata: { requestId: "req-2" },
     })
     const settledExact = await billing.settle({
       reservationId: exactRes.id,
-      actualCredits: 50n,
+      actualCredits: micro(50n),
       providerCostUsd: undefined,
       metadata: { vendor: "replicate" },
     })
     expect(settledExact.metadata).toEqual({
       requestId: "req-2",
       vendor: "replicate",
-      chargedCredits: 50,
-      chargedCostUsd: 0.15,
+      chargedMicrocredits: 50,
+      chargedCostUsd: 0.0000005,
+      usdPerCredit: 0.01,
     })
     expect("providerCostUsd" in (settledExact.metadata ?? {})).toBe(false)
 
@@ -443,21 +454,22 @@ describe("BillingService.settle", () => {
     const overageRes = await billing.reserve({
       organizationId: org,
       operation: "test.meta.overage",
-      estimatedCredits: 100n,
+      estimatedCredits: micro(100n),
       ttlMs: 60_000,
       idempotencyKey: `r:${randomUUID()}`,
     })
     const settledOverage = await billing.settle({
       reservationId: overageRes.id,
-      actualCredits: 250n,
+      actualCredits: micro(250n),
       providerCostUsd: 0.6,
       metadata: { vendor: "openrouter" },
     })
     expect(settledOverage.metadata).toEqual({
       vendor: "openrouter",
       providerCostUsd: 0.6,
-      chargedCredits: 190,
-      chargedCostUsd: 0.57,
+      chargedMicrocredits: 190,
+      chargedCostUsd: 0.0000019,
+      usdPerCredit: 0.01,
     })
     const [overageLedger] = await db
       .select()
@@ -471,8 +483,9 @@ describe("BillingService.settle", () => {
     expect(overageLedger.metadata).toEqual({
       vendor: "openrouter",
       providerCostUsd: 0.6,
-      chargedCredits: 190,
-      chargedCostUsd: 0.57,
+      chargedMicrocredits: 190,
+      chargedCostUsd: 0.0000019,
+      usdPerCredit: 0.01,
       uncovered: "60",
     })
   })
@@ -489,7 +502,7 @@ describe("BillingService.refund", () => {
     const res = await billing.reserve({
       organizationId: org,
       operation: "test.refund",
-      estimatedCredits: 200n,
+      estimatedCredits: micro(200n),
       ttlMs: 60_000,
       idempotencyKey: `r:${randomUUID()}`,
     })
@@ -504,7 +517,7 @@ describe("BillingService.refund", () => {
     const res = await billing.reserve({
       organizationId: org,
       operation: "test.refund",
-      estimatedCredits: 200n,
+      estimatedCredits: micro(200n),
       ttlMs: 60_000,
       idempotencyKey: `r:${randomUUID()}`,
     })
@@ -540,10 +553,10 @@ describe("withBilling", () => {
     await seedBalance(org, 500n)
     const billable = makeBillable<{ value: number }, string>({
       operation: "test.happy",
-      estimateCost: () => 100n,
+      estimateCost: () => micro(100n),
       execute: async (input) => ({
         output: `hello-${input.value}`,
-        actualCredits: 80n,
+        actualCredits: micro(80n),
       }),
     })
     const callable = withBilling(billable, billing)
@@ -560,12 +573,12 @@ describe("withBilling", () => {
     let syncReservationId = ""
     const syncBillable = makeBillable<void, string>({
       operation: "test.sync.meta",
-      estimateCost: () => 50n,
+      estimateCost: () => micro(50n),
       execute: async (_input, ctx) => {
         syncReservationId = ctx.reservationId
         return {
           output: "done",
-          actualCredits: 40n,
+          actualCredits: micro(40n),
           providerCostUsd: 0.096,
           metadata: { vendor: "openrouter", modelId: "gpt-test" },
         }
@@ -582,25 +595,26 @@ describe("withBilling", () => {
       vendor: "openrouter",
       modelId: "gpt-test",
       providerCostUsd: 0.096,
-      chargedCredits: 40,
-      chargedCostUsd: 0.12,
+      chargedMicrocredits: 40,
+      chargedCostUsd: 0.0000004,
+      usdPerCredit: 0.01,
     })
 
     const streamBillable: BillableStream<void, { done: boolean }> = {
       operation: "test.stream.meta",
       timeoutMs: 5_000,
       ttlMs: 60_000,
-      estimateCost: () => 30n,
+      estimateCost: () => micro(30n),
       idempotencyKey: () => `stream:${randomUUID()}`,
       async *stream() {
         yield { done: false }
         yield { done: true }
       },
-      terminalCredits: (chunk) => (chunk.done ? 20n : null),
+      terminalCredits: (chunk) => (chunk.done ? micro(20n) : null),
       terminalSettlement: (chunk) =>
         chunk.done
           ? {
-              actualCredits: 20n,
+              actualCredits: micro(20n),
               providerCostUsd: undefined,
               metadata: { vendor: "vercel-gateway" },
             }
@@ -627,8 +641,9 @@ describe("withBilling", () => {
     expect(streamRes.metadata).toEqual({
       sessionId: "sess-1",
       vendor: "vercel-gateway",
-      chargedCredits: 20,
-      chargedCostUsd: 0.06,
+      chargedMicrocredits: 20,
+      chargedCostUsd: 0.0000002,
+      usdPerCredit: 0.01,
     })
     expect("providerCostUsd" in (streamRes.metadata ?? {})).toBe(false)
   })
@@ -639,7 +654,7 @@ describe("withBilling", () => {
     const boom = new Error("boom")
     const billable = makeBillable<void, void>({
       operation: "test.error",
-      estimateCost: () => 100n,
+      estimateCost: () => micro(100n),
       execute: async () => {
         throw boom
       },
@@ -658,7 +673,7 @@ describe("withBilling", () => {
       operation: "test.timeout",
       timeoutMs: 50,
       ttlMs: 60_000,
-      estimateCost: () => 100n,
+      estimateCost: () => micro(100n),
       execute: async (_input, ctx) => {
         await new Promise<void>((_, reject) => {
           const t = setTimeout(() => reject(new Error("should-not-fire")), 500)
@@ -667,7 +682,7 @@ describe("withBilling", () => {
             reject(new Error("aborted"))
           })
         })
-        return { output: undefined, actualCredits: 0n }
+        return { output: undefined, actualCredits: micro(0n) }
       },
     })
     const callable = withBilling(billable, billing)
@@ -690,7 +705,7 @@ describe("withBillingAsync", () => {
       operation: "test.async",
       timeoutMs: 5_000,
       ttlMs: 60_000,
-      estimateCost: () => 100n,
+      estimateCost: () => micro(100n),
       idempotencyKey: () => `async:${randomUUID()}`,
       submit: async () => ({ jobId: "job-1" }),
     }
@@ -701,7 +716,7 @@ describe("withBillingAsync", () => {
 
     await billing.settle({
       reservationId: handle.reservationId,
-      actualCredits: 75n,
+      actualCredits: micro(75n),
     })
     expect(await billing.getBalance(org)).toBe(425n)
   })
@@ -712,7 +727,7 @@ describe("withBillingAsync", () => {
     const res = await billing.reserve({
       organizationId: org,
       operation: "test.async.expire",
-      estimatedCredits: 100n,
+      estimatedCredits: micro(100n),
       ttlMs: 50,
       idempotencyKey: `r:${randomUUID()}`,
     })
@@ -723,7 +738,7 @@ describe("withBillingAsync", () => {
     expect(await billing.getBalance(org)).toBe(500n)
 
     await expect(
-      billing.settle({ reservationId: res.id, actualCredits: 50n }),
+      billing.settle({ reservationId: res.id, actualCredits: micro(50n) }),
     ).rejects.toBeInstanceOf(ReservationExpiredError)
   })
 
@@ -735,7 +750,7 @@ describe("withBillingAsync", () => {
       operation: "test.async.renew",
       timeoutMs: 100,
       ttlMs: 300,
-      estimateCost: () => 100n,
+      estimateCost: () => micro(100n),
       idempotencyKey: () => `renew:${randomUUID()}`,
       submit: async () => ({ id: "job" }),
     }
@@ -751,7 +766,7 @@ describe("withBillingAsync", () => {
 
     const settled = await billing.settle({
       reservationId: handle.reservationId,
-      actualCredits: 90n,
+      actualCredits: micro(90n),
     })
     expect(settled.status).toBe("settled")
     expect(await billing.getBalance(org)).toBe(410n)
@@ -766,7 +781,7 @@ describe("withBillingAsync", () => {
       operation: "test.bad-ttl",
       timeoutMs: 1000,
       ttlMs: 500, // less than 2x timeoutMs
-      estimateCost: () => 10n,
+      estimateCost: () => micro(10n),
       idempotencyKey: () => `bad:${randomUUID()}`,
       submit: async () => {},
     }
@@ -852,7 +867,7 @@ describe("pooled PAYG credits", () => {
     billing.reserve({
       organizationId,
       operation: "test.payg",
-      estimatedCredits,
+      estimatedCredits: micro(estimatedCredits),
       ttlMs: 60_000,
       idempotencyKey: `payg-reservation:${randomUUID()}`,
     })
@@ -881,18 +896,22 @@ describe("pooled PAYG credits", () => {
     const key = `shared:${randomUUID()}`
     await billing.grantPaygCredits({
       organizationId: org,
-      amount: 30n,
+      amount: micro(30n),
       idempotencyKey: key,
     })
     await expect(
       billing.grantPaygCredits({
         organizationId: org,
-        amount: 40n,
+        amount: micro(40n),
         idempotencyKey: key,
       }),
     ).rejects.toThrow()
     await expect(
-      billing.topup({ organizationId: org, amount: 30n, idempotencyKey: key }),
+      billing.topup({
+        organizationId: org,
+        amount: micro(30n),
+        idempotencyKey: key,
+      }),
     ).rejects.toThrow()
     expect(await billing.getBalance(org)).toBe(30n)
   })
@@ -909,7 +928,10 @@ describe("pooled PAYG credits", () => {
       subscriptionBalance: 0n,
       paygBalance: 60n,
     })
-    await billing.settle({ reservationId: reservation.id, actualCredits: 90n })
+    await billing.settle({
+      reservationId: reservation.id,
+      actualCredits: micro(90n),
+    })
     expect((await wallet(org)).paygBalance).toBe(90n)
     expect(await ledgerTotal(org)).toBe(await billing.getBalance(org))
   })
@@ -923,7 +945,10 @@ describe("pooled PAYG credits", () => {
     )
     expect(await billing.getBalance(org)).toBe(50n)
     const reservation = await reserveCredits(org, 10n)
-    await billing.settle({ reservationId: reservation.id, actualCredits: 70n })
+    await billing.settle({
+      reservationId: reservation.id,
+      actualCredits: micro(70n),
+    })
     expect(await billing.getBalance(org)).toBe(0n)
     expect(await countLedger(org, "overage_uncovered")).toBe(1)
     expect(await ledgerTotal(org)).toBe(0n)
@@ -955,14 +980,14 @@ describe("pooled PAYG credits", () => {
     const org = await newOrg()
     await billing.grantPaygCredits({
       organizationId: org,
-      amount: 100n,
+      amount: micro(100n),
       idempotencyKey: `payg:${randomUUID()}`,
       purchasedAt: new Date(Date.now() - 30 * 86_400_000),
     })
     const firstExpiry = (await wallet(org)).paygBalanceExpiresAt!
     await billing.grantPaygCredits({
       organizationId: org,
-      amount: 200n,
+      amount: micro(200n),
       idempotencyKey: `payg:${randomUUID()}`,
     })
     const current = await wallet(org)
@@ -977,7 +1002,7 @@ describe("pooled PAYG credits", () => {
     const org = await newOrg()
     await billing.grantSubscriptionCredits({
       organizationId: org,
-      amount: 80n,
+      amount: micro(80n),
       periodEnd: new Date(Date.now() + 86_400_000),
       idempotencyKey: `period:${org}`,
     })
@@ -1016,7 +1041,10 @@ describe("pooled PAYG credits", () => {
     await seedPayg(org, 100n)
     const reservation = await reserveCredits(org, 80n)
     await expirePayg(org)
-    await billing.settle({ reservationId: reservation.id, actualCredits: 20n })
+    await billing.settle({
+      reservationId: reservation.id,
+      actualCredits: micro(20n),
+    })
     expect(await billing.getBalance(org)).toBe(0n)
     expect(await ledgerTotal(org)).toBe(0n)
   })
@@ -1054,7 +1082,10 @@ describe("pooled PAYG credits", () => {
     expect(await billing.sweepExpired()).toBeGreaterThanOrEqual(1)
     expect(await billing.getBalance(org)).toBe(50n)
     await expect(
-      billing.settle({ reservationId: reservation.id, actualCredits: 1n }),
+      billing.settle({
+        reservationId: reservation.id,
+        actualCredits: micro(1n),
+      }),
     ).rejects.toBeInstanceOf(ReservationExpiredError)
   })
 

@@ -115,7 +115,8 @@ export type Runstatus = "idle" | "running" | "finished" | "error" | "paused"
 export type TodoItem = {
   id: string
   task: string
-  status: "pending" | "in_progress" | "done"
+  status:
+    "pending" | "in_progress" | "done" | "completed" | "failed" | "cancelled"
 }
 
 export type CompleteReason = FinishReason | "abort"

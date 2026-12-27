@@ -5,7 +5,10 @@ import {
   IMAGE_OVERHEAD_RATE,
   VIDEO_OVERHEAD_RATE,
 } from "@/features/billing/constants"
-import { providerCostToCredits } from "./generators/cost-utils"
+import {
+  microcreditsToCredits,
+  usdToMicrocredits,
+} from "@/features/billing/credits"
 
 describe("mediaOverheadRate", () => {
   test("uses the video rate for video jobs", () => {
@@ -24,12 +27,9 @@ describe("mediaOverheadRate", () => {
 describe("catalog media credit conversion", () => {
   test("converts a flat image rate into reserved credits", () => {
     expect(
-      Number(
-        providerCostToCredits(0.03, {
-          overheadRate: mediaOverheadRate("image"),
-          overbookingFactor: 1,
-        }),
+      microcreditsToCredits(
+        usdToMicrocredits(0.03, { overheadRate: mediaOverheadRate("image") }),
       ),
-    ).toBe(11)
+    ).toBe(3.3)
   })
 })

@@ -1,10 +1,11 @@
 import {
-  captureAnalyticsEvent,
-  identifyAnalyticsUser,
-} from "@sohizi/analytics/browser"
+  captureGoogleSignUpCompleted,
+  useAccountBootstrap,
+} from "@sohizi/account"
+import { identifyAnalyticsUser } from "@sohizi/analytics/browser"
 import { useAnalyticsConsent } from "@sohizi/analytics/consent"
 import { Outlet, createFileRoute, useNavigate } from "@tanstack/react-router"
-import { useEffect, useState } from "react"
+import { useEffect } from "react"
 import {
   reportBrowserError,
   reportServerBoundaryError,
@@ -12,7 +13,6 @@ import {
 import { ImpersonationBanner } from "@/components/layout/impersonation-banner"
 import { RoutePending } from "@/components/layout/route-pending"
 import { OrgSetupModal } from "@/features/account/components/org-setup-modal"
-import { authClient, organization, useSession } from "@/lib/auth-client"
 
 export const Route = createFileRoute("/_authenticated")({
   component: RouteComponent,
@@ -26,54 +26,26 @@ function DashboardError({ error }: { error: Error }) {
 }
 
 function RouteComponent() {
-  const { data: session, isPending, refetch } = useSession()
-  const [orgReady, setOrgReady] = useState(false)
-  const [showOrgModal, setShowOrgModal] = useState(false)
   const navigate = useNavigate()
+  const {
+    session,
+    isPending,
+    isImpersonating,
+    orgReady,
+    needsOrganization,
+    setNeedsOrganization,
+    onOrganizationCreated,
+  } = useAccountBootstrap({
+    onSignedOut: () => void navigate({ to: "/sign-in" }),
+  })
   const userId = session?.user.id
-  const isImpersonating = Boolean(session?.session.impersonatedBy)
   const { choice } = useAnalyticsConsent()
 
   useEffect(() => {
     if (!userId || choice !== "accepted" || isImpersonating) return
     identifyAnalyticsUser(userId)
-    if (sessionStorage.getItem("sohizi_google_signup_pending") === "1") {
-      sessionStorage.removeItem("sohizi_google_signup_pending")
-      const createdAt = session.user.createdAt
-      if (Date.now() - new Date(createdAt).getTime() < 120_000) {
-        captureAnalyticsEvent("signup_completed", { method: "google" })
-      }
-    }
+    captureGoogleSignUpCompleted(session.user.createdAt)
   }, [userId, choice, isImpersonating, session?.user.createdAt])
-
-  useEffect(() => {
-    if (isPending) return
-
-    if (!session) {
-      navigate({ to: "/sign-in" })
-      return
-    }
-
-    let cancelled = false
-
-    authClient.organization.list().then(async ({ data }) => {
-      if (cancelled) return
-
-      if (!data || data.length === 0) {
-        setShowOrgModal(true)
-      } else if (!session.session.activeOrganizationId) {
-        await organization.setActive({ organizationId: data[0].id })
-        await refetch()
-      }
-
-      setOrgReady(true)
-    })
-
-    return () => {
-      cancelled = true
-    }
-    // session intentionally omitted — bootstrap runs per userId, not on session refetch
-  }, [userId, isPending, navigate, refetch])
 
   if (isPending && !session) {
     return <RoutePending />
@@ -91,13 +63,10 @@ function RouteComponent() {
         {!orgReady && <RoutePending />}
       </div>
       <OrgSetupModal
-        open={showOrgModal}
+        open={needsOrganization}
         showCloseButton={isImpersonating}
-        onOpenChange={isImpersonating ? setShowOrgModal : undefined}
-        onCreated={async () => {
-          await refetch()
-          setShowOrgModal(false)
-        }}
+        onOpenChange={isImpersonating ? setNeedsOrganization : undefined}
+        onCreated={onOrganizationCreated}
       />
     </div>
   )

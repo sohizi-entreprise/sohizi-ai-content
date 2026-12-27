@@ -13,7 +13,10 @@ import {
   modelsAndCategories,
 } from "@/db/schema"
 import { BadRequest, NotFound } from "@/features/error"
-import { providerCostToCredits } from "@/features/media-engine/generators/cost-utils"
+import {
+  microcreditsToCredits,
+  usdToMicrocredits,
+} from "@/features/billing/credits"
 import { mediaOverheadRate } from "@/features/media-engine/catalog-cost"
 import {
   getModelById,
@@ -164,10 +167,9 @@ export const computePreferenceCostAndEstimate = (
   const overheadRate = mediaOverheadRate(mediaType)
 
   if (pricing.unit === "per_inference") {
-    const credits = Number(
-      providerCostToCredits(pricing.rate, {
+    const credits = microcreditsToCredits(
+      usdToMicrocredits(pricing.rate, {
         overheadRate,
-        overbookingFactor: 1,
       }),
     )
     const unitLabel =
@@ -248,16 +250,14 @@ export const computePreferenceCostAndEstimate = (
     const usdValues = candidateRows.map((row) => row.usd)
     const minUsd = Math.min(...usdValues)
     const maxUsd = Math.max(...usdValues)
-    const minCredits = Number(
-      providerCostToCredits(minUsd, {
+    const minCredits = microcreditsToCredits(
+      usdToMicrocredits(minUsd, {
         overheadRate,
-        overbookingFactor: 1,
       }),
     )
-    const maxCredits = Number(
-      providerCostToCredits(maxUsd, {
+    const maxCredits = microcreditsToCredits(
+      usdToMicrocredits(maxUsd, {
         overheadRate,
-        overbookingFactor: 1,
       }),
     )
 

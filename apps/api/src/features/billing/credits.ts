@@ -1,4 +1,9 @@
-import { LOADED_COST_USD_PER_CREDIT, TOKEN_OVERHEAD_RATE } from "./constants"
+import {
+  MICROCREDITS_PER_CREDIT,
+  TOKEN_OVERHEAD_RATE,
+  USD_PER_CREDIT,
+} from "./constants"
+import type { Microcredits } from "./types"
 import { ModelBasePricing, TextTokenUsage } from "@/type"
 
 type PricedModel = {
@@ -16,12 +21,40 @@ type BillingUnit =
 
 const TOKENS_PER_PRICING_UNIT = 1_000_000
 
-export const calculateCreditCost = (
-  loadedCostUsd: number,
-  loadedCostUsdPerCredit = LOADED_COST_USD_PER_CREDIT,
-) => {
-  return Math.ceil(loadedCostUsd / loadedCostUsdPerCredit)
+/**
+ * What a provider cost takes from the wallet. This is the only place dollars
+ * become credits, and the only place a charge is rounded: once, up to the next
+ * microcredit.
+ *
+ * `holdFactor` sets aside more than the expected cost before a call; the
+ * unused part returns to the wallet when the call settles.
+ */
+export const usdToMicrocredits = (
+  costUsd: number,
+  options: { overheadRate?: number; holdFactor?: number } = {},
+): Microcredits => {
+  if (!Number.isFinite(costUsd) || costUsd < 0) {
+    throw new Error(`Invalid provider cost: ${costUsd}`)
+  }
+  const { overheadRate = 0, holdFactor = 1 } = options
+  const exact =
+    (costUsd * (1 + overheadRate) * holdFactor * MICROCREDITS_PER_CREDIT) /
+    USD_PER_CREDIT
+  // 1080000.0000000002 is float noise, not a cost to round up.
+  return BigInt(Math.ceil(Number(exact.toFixed(4)))) as Microcredits
 }
+
+/** For amounts people type or buy: plans, top-ups, promo links and grants. */
+export const creditsToMicrocredits = (credits: number): Microcredits => {
+  if (!Number.isSafeInteger(credits)) {
+    throw new Error(`Expected a whole number of credits, got ${credits}`)
+  }
+  return (BigInt(credits) * BigInt(MICROCREDITS_PER_CREDIT)) as Microcredits
+}
+
+/** For showing an amount. The result can have decimals; never charge from it. */
+export const microcreditsToCredits = (microcredits: bigint): number =>
+  Number(microcredits) / MICROCREDITS_PER_CREDIT
 
 export const productOfMultipliers = (
   multipliers: Array<number | null | undefined>,
@@ -81,20 +114,6 @@ export const rawProviderCost = (
   }
 
   return calculateTextProviderCost(pricing, usage, priceMultiplier)
-}
-
-export const loaded_cost_usd = (
-  raw_provider_cost_usd: number,
-  overhead_rate: number,
-) => {
-  return raw_provider_cost_usd * (1 + overhead_rate)
-}
-
-export const credits_to_charge = (
-  loaded_cost_usd: number,
-  loaded_cost_usd_per_credit = LOADED_COST_USD_PER_CREDIT,
-) => {
-  return Math.ceil(loaded_cost_usd / loaded_cost_usd_per_credit)
 }
 
 export const calculateTextProviderCost = (
@@ -209,17 +228,13 @@ export const calculateTextCredits = (
   options: {
     overheadRate?: number
     priceMultiplier?: number
+    holdFactor?: number
   } = {},
-) => {
-  const rawCostUsd = rawProviderCost(
-    model,
-    "text",
-    usage,
-    options.priceMultiplier ?? 1,
+): Microcredits =>
+  usdToMicrocredits(
+    rawProviderCost(model, "text", usage, options.priceMultiplier ?? 1),
+    {
+      overheadRate: options.overheadRate ?? TOKEN_OVERHEAD_RATE,
+      holdFactor: options.holdFactor,
+    },
   )
-  const loadedCostUsd = loaded_cost_usd(
-    rawCostUsd,
-    options.overheadRate ?? TOKEN_OVERHEAD_RATE,
-  )
-  return credits_to_charge(loadedCostUsd)
-}

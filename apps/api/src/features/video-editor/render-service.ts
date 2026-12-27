@@ -22,7 +22,10 @@ import {
   type CreateRenderInput,
   type RenderComposition,
 } from "./render-schema"
-import { RENDER_RESERVATION_TTL_MS, lambdaUsdToCredits } from "./render-pricing"
+import {
+  RENDER_RESERVATION_TTL_MS,
+  lambdaUsdToMicrocredits,
+} from "./render-pricing"
 import { inngest as defaultInngest } from "@/lib/inngest/client"
 import { InsufficientCreditsError } from "@/features/billing/errors"
 import { billingService as defaultBillingService } from "@/features/billing/service"
@@ -296,7 +299,7 @@ export const createRender = async (
   }
 
   const estimate = await estimateRenderCost(input.composition, remotion)
-  const estimatedCredits = lambdaUsdToCredits(estimate.costUsd, {
+  const estimatedCredits = lambdaUsdToMicrocredits(estimate.costUsd, {
     overbook: true,
   })
 
@@ -764,7 +767,7 @@ async function settleRender(
 
   await billingService.settle({
     reservationId: job.billingReservationId,
-    actualCredits: lambdaUsdToCredits(costUsd, { overbook: false }),
+    actualCredits: lambdaUsdToMicrocredits(costUsd, { overbook: false }),
     providerCostUsd,
     metadata: {
       renderJobId: job.id,

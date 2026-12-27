@@ -1,3 +1,4 @@
+import type { Microcredits } from "@/features/billing/types"
 import { db } from "@/db"
 import {
   member,
@@ -65,7 +66,7 @@ export const getValidPromoLinkByCode = async (
 export const createPromoLink = async (input: {
   code: string
   description: string
-  credits: bigint
+  credits: Microcredits
   maxUses?: number | null
   expiresAt?: Date | null
   enabled?: boolean

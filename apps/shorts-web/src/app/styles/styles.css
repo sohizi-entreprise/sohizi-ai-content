@@ -1,0 +1,16 @@
+@import "tailwindcss" source("../../");
+@import "tw-animate-css";
+@import "tailwind-rounded-out";
+@import "@sohizi/ui-v2/styles.css";
+
+@source '../../../../../packages/ui-v2/src';
+
+/* Include Streamdown (AI Elements markdown renderer) styles */
+@source '../../../../../node_modules/streamdown/dist/*.js';
+@source '../../../node_modules/streamdown/dist/*.js';
+
+html,
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+}

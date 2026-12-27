@@ -37,7 +37,7 @@ type FormState = {
 const emptyForm: FormState = {
   code: "",
   description: "",
-  credits: "500",
+  credits: "150",
   maxUses: "",
   expiresAt: "",
   enabled: true,
@@ -213,7 +213,7 @@ export function PromoLinkFormDialog({ open, onOpenChange, promoLink }: Props) {
                   description: event.target.value,
                 }))
               }
-              placeholder="e.g. Early creator beta cohort - 500 free credits"
+              placeholder="e.g. Early creator beta cohort - 150 free credits"
               rows={3}
               required
             />

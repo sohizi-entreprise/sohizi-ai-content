@@ -249,7 +249,7 @@ describe("promo-links feature", () => {
       code: codeB,
     })
     expect(secondPromoClaim).not.toBeNull()
-    expect(secondPromoClaim?.credits).toBe(600n)
+    expect(Number(secondPromoClaim?.credits)).toBe(600_000_000)
 
     // Cannot delete a promo link that has already been claimed
     await expect(deletePromoLink(linkB.id)).rejects.toThrow(
@@ -286,8 +286,8 @@ describe("promo-links feature", () => {
     expect(count1).toBe(1)
 
     const firstOrgBalances = await billingService.getBalances(firstOrgId)
-    expect(firstOrgBalances.paygBalance).toBe(1000n)
-    expect(firstOrgBalances.balance).toBe(1000n)
+    expect(firstOrgBalances.paygBalance).toBe(1_000_000_000n)
+    expect(firstOrgBalances.balance).toBe(1_000_000_000n)
 
     // Creating a second organization must not grant the credits again
     const count2 = await fulfillUserGrantedCredits({
@@ -349,7 +349,7 @@ describe("promo-links feature", () => {
     })
 
     const balancesAfterFirst = await billingService.getBalances(orgId)
-    expect(balancesAfterFirst.paygBalance).toBe(1500n)
+    expect(balancesAfterFirst.paygBalance).toBe(1_500_000_000n)
 
     // Repeat call (e.g. session hook + client /claim fallback) is idempotent
     const secondResult = await claimAndFulfillPromoLinkForUser({
@@ -367,7 +367,7 @@ describe("promo-links feature", () => {
     })
 
     const balancesAfterSecond = await billingService.getBalances(orgId)
-    expect(balancesAfterSecond.paygBalance).toBe(1500n)
+    expect(balancesAfterSecond.paygBalance).toBe(1_500_000_000n)
   })
 
   test("existing Google-only user signing up with email/password + promo link receives OTP, sets password, and claims promo credits", async () => {
@@ -477,7 +477,7 @@ describe("promo-links feature", () => {
     expect(signInRes.status).toBe(200)
 
     const balances = await billingService.getBalances(orgId)
-    expect(balances.paygBalance).toBe(2000n)
+    expect(balances.paygBalance).toBe(2_000_000_000n)
 
     // Cleanup verification rows for this test email
     await db

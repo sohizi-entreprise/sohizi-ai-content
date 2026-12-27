@@ -1,0 +1,42 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="211" height="300" viewBox="0 0 211 300" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Project placeholder" clip-path="url(#clip0_0_21)">
+<rect width="211" height="300" fill="url(#paint0_linear_0_21)"/>
+<g id="glow" opacity="0.35" filter="url(#filter0_f_0_21)">
+<circle cx="110" cy="230" r="70" fill="#C92A08"/>
+</g>
+<rect id="line" opacity="0.07" x="35" width="1" height="300" fill="#FFA53A"/>
+<rect id="line_2" opacity="0.07" x="70" width="1" height="300" fill="#FFA53A"/>
+<rect id="line_3" opacity="0.07" x="106" width="1" height="300" fill="#FFA53A"/>
+<rect id="line_4" opacity="0.07" x="141" width="1" height="300" fill="#FFA53A"/>
+<rect id="line_5" opacity="0.07" x="176" width="1" height="300" fill="#FFA53A"/>
+<rect id="line_6" opacity="0.07" y="38" width="211" height="1" fill="#FFA53A"/>
+<rect id="line_7" opacity="0.07" y="75" width="211" height="1" fill="#FFA53A"/>
+<rect id="line_8" opacity="0.07" y="113" width="211" height="1" fill="#FFA53A"/>
+<rect id="line_9" opacity="0.07" y="150" width="211" height="1" fill="#FFA53A"/>
+<rect id="line_10" opacity="0.07" y="188" width="211" height="1" fill="#FFA53A"/>
+<rect id="line_11" opacity="0.07" y="225" width="211" height="1" fill="#FFA53A"/>
+<rect id="line_12" opacity="0.07" y="263" width="211" height="1" fill="#FFA53A"/>
+<circle id="ring" opacity="0.45" cx="106" cy="150" r="29.5" stroke="#FFA53A"/>
+<circle id="spark" cx="106" cy="150" r="4" fill="url(#paint1_linear_0_21)"/>
+<g id="grain">
+</g>
+</g>
+<defs>
+<filter id="filter0_f_0_21" x="-24" y="96" width="268" height="268" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feGaussianBlur stdDeviation="32" result="effect1_foregroundBlur_0_21"/>
+</filter>
+<linearGradient id="paint0_linear_0_21" x1="105.5" y1="0" x2="105.5" y2="300" gradientUnits="userSpaceOnUse">
+<stop stop-color="#050404"/>
+<stop offset="1" stop-color="#121010"/>
+</linearGradient>
+<linearGradient id="paint1_linear_0_21" x1="106" y1="146" x2="106" y2="154" gradientUnits="userSpaceOnUse">
+<stop stop-color="#FFA53A"/>
+<stop offset="1" stop-color="#FFA53A"/>
+</linearGradient>
+<clipPath id="clip0_0_21">
+<rect width="211" height="300" fill="white"/>
+</clipPath>
+</defs>
+</svg>

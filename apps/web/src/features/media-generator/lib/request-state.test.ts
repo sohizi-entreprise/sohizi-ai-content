@@ -173,7 +173,7 @@ describe("getGenerationDetails", () => {
     })
     expect(details?.error).toBe("NSFW content detected")
 
-    const singleCredit = getGenerationDetails(
+    const partCredit = getGenerationDetails(
       {
         model: "flux-pro",
         prompt: "icon",
@@ -182,12 +182,12 @@ describe("getGenerationDetails", () => {
           subtype: "from-text",
         },
       },
-      { credits: 1 },
+      { credits: 0.476 },
     )
-    expect(singleCredit?.meta).toContainEqual({
+    expect(partCredit?.meta).toContainEqual({
       label: "Credits",
-      value: "1",
+      value: "0.5",
     })
-    expect(singleCredit?.error).toBeNull()
+    expect(partCredit?.error).toBeNull()
   })
 })

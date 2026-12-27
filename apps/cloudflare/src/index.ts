@@ -1,9 +1,12 @@
 import { handleAudioTrim } from "./audio/handler"
+import { handleHfRequest } from "./hf/routes"
 import { errorResponse, json } from "./http"
 import { handleUploadFromUrl } from "./r2/handler"
 import { handlePlayer, handleYoutubeScreenshot } from "./youtube/handler"
 import type { WorkerEnv } from "./env"
 
+export { ContainerProxy } from "@cloudflare/containers"
+export { HfAnalysisContainer, HfPreviewContainer } from "./hf/containers"
 export { YoutubeBrowserPool } from "./youtube/browser-pool"
 
 export default {
@@ -29,6 +32,10 @@ export default {
 
       if (url.pathname === "/v1/trim-audio") {
         return await handleAudioTrim(request, env)
+      }
+
+      if (url.pathname.startsWith("/v1/hf/")) {
+        return await handleHfRequest(request, env)
       }
 
       return new Response("Not found", { status: 404 })

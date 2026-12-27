@@ -1,4 +1,4 @@
-import node from "@sohizi/eslint-config/node"
+import node, { globals } from "@sohizi/eslint-config/node"
 import react from "@sohizi/eslint-config/react"
 
 const reactFiles = [
@@ -44,4 +44,12 @@ export default [
   },
   ...applyTo(react, reactFiles),
   ...applyTo(node, nodeFiles),
+  {
+    files: ["**/*.browser.js"],
+    languageOptions: {
+      globals: {
+        ...globals.browser,
+      },
+    },
+  },
 ]

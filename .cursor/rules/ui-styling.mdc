@@ -1,0 +1,40 @@
+---
+description: Apply this whenever editing UI in apps/shorts-web or packages/ui-v2. Tokens live in packages/ui-v2/src/styles.css.
+globs: apps/shorts-web/**/*.{tsx,ts,css},packages/ui-v2/**/*.{tsx,ts,css}
+alwaysApply: false
+---
+
+## Lengths
+
+Use rem. Prefer the Tailwind utility when the value is on the default spacing, sizing, or radius scale (root is 16px, so 16px = 1rem = `gap-4`). Otherwise use an arbitrary rem value.
+
+Keep px for borders, outlines, and dividers (`border`, `border-2`, `h-px`, `w-px`, `divide-y`).
+
+```tsx
+// gap-[16px] p-[32px] text-[14px] leading-[21px] rounded-[20px]
+<main className="gap-4 p-8 text-[0.875rem] leading-5.25 rounded-lg">
+```
+
+`rounded-lg` is `--radius-lg` (1.25rem) in this theme. Use `rounded-xs`, `rounded-sm`, `rounded-md`, `rounded-lg`, `rounded-xl`, or `rounded-full` when the radius matches a token.
+
+## Canonical Tailwind classes
+
+Write the class Tailwind suggests, so IntelliSense does not warn that a class "can be written as" something else.
+
+- A length on the scale becomes the utility: `gap-[16px]` → `gap-4`, `h-[240px]` → `h-60`, `leading-[21px]` → `leading-5.25`.
+- Any other length becomes rem: `text-[14px]` → `text-[0.875rem]`, `tracking-[-0.56px]` → `tracking-[-0.035rem]`.
+- A CSS variable uses the shorthand, with no fallback: `text-[var(--text-secondary)]` → `text-(--text-secondary)`.
+
+## Colors
+
+Use the color name from `styles.css`. `@theme` entries such as `--color-text-secondary` are utilities: `text-text-secondary`, `bg-bg-canvas`, `border-border-subtle`. The part after `--color-` is the color name.
+
+Do not put hex, rgb, or a fallback color in a class.
+
+```tsx
+// text-[var(--text-secondary,#aba39b)] bg-[var(--bg-canvas,#0b0a09)]
+<p className="text-text-secondary">
+<main className="bg-bg-canvas">
+```
+
+If a value has no theme utility, use the variable shorthand and the `:root` name: `text-(--text-secondary)`.

@@ -1,4 +1,5 @@
 import { db } from "@/db"
+import { microcreditsToCredits } from "@/features/billing/credits"
 import {
   assets,
   billingReservations,
@@ -270,15 +271,15 @@ function resolveRequestCredits(row: {
   ) {
     return 0
   }
-  const chargedCredits = row.reservationMetadata?.chargedCredits
-  if (typeof chargedCredits === "number" && Number.isFinite(chargedCredits)) {
-    return chargedCredits
+  const charged = row.reservationMetadata?.chargedMicrocredits
+  if (typeof charged === "number" && Number.isSafeInteger(charged)) {
+    return microcreditsToCredits(BigInt(charged))
   }
   if (row.actualCredits != null) {
-    return Number(row.actualCredits)
+    return microcreditsToCredits(row.actualCredits)
   }
   if (row.estimatedCredits != null && row.reservationStatus === "reserved") {
-    return Number(row.estimatedCredits)
+    return microcreditsToCredits(row.estimatedCredits)
   }
   return null
 }

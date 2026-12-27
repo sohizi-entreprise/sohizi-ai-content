@@ -18,6 +18,7 @@ import {
   numeric,
   check,
 } from "drizzle-orm/pg-core"
+import type { Microcredits } from "@/features/billing/types"
 import { relations, sql } from "drizzle-orm"
 import { user, organization } from "./auth"
 import {
@@ -712,6 +713,10 @@ export const billingLedgerKindEnum = pgEnum("billing_ledger_kind", [
   "overage_uncovered",
 ])
 
+/**
+ * Every credit amount in the billing and promo tables is in microcredits:
+ * 1 credit = 1,000,000. The generations are counters, not amounts.
+ */
 export const organizationWallets = pgTable(
   "organization_wallets",
   {
@@ -862,7 +867,9 @@ export const promoLinks = pgTable(
     id: uuid("id").defaultRandom().primaryKey(),
     code: varchar("code", { length: 64 }).notNull(),
     description: text("description").notNull(),
-    credits: bigint("credits", { mode: "bigint" }).notNull(),
+    credits: bigint("credits", { mode: "bigint" })
+      .$type<Microcredits>()
+      .notNull(),
     maxUses: integer("max_uses"),
     usedCount: integer("used_count").default(0).notNull(),
     expiresAt: timestamp("expires_at", { withTimezone: true }),
@@ -892,7 +899,9 @@ export const userAndGrantedCredits = pgTable(
     promoLinkId: uuid("promo_link_id")
       .references(() => promoLinks.id, { onDelete: "restrict" })
       .notNull(),
-    credits: bigint("credits", { mode: "bigint" }).notNull(),
+    credits: bigint("credits", { mode: "bigint" })
+      .$type<Microcredits>()
+      .notNull(),
     organizationId: text("organization_id").references(() => organization.id, {
       onDelete: "set null",
     }),

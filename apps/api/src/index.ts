@@ -13,6 +13,7 @@ import * as errors from "./features/error"
 import { cors } from "@elysiajs/cors"
 import { inngest, functions } from "@/lib/inngest"
 import { serve } from "inngest/bun"
+import { appOrigins } from "@/lib/app-origins"
 import { auth } from "@/lib/auth"
 import { analyticsConsentRoutes } from "@/features/analytics-consent"
 import { launchGateRoutes } from "@/features/launch-gate"
@@ -20,12 +21,14 @@ import { InsufficientCreditsError } from "@/features/billing"
 import { stripeWebhookRoutes } from "@/features/billing/stripe"
 import { NameConflictError } from "@/features/skill-market"
 import { waitForActiveAgentRuns } from "@/features/chat/service"
+import { drainHfVideoChatRuns, hfVideosRoutes } from "./hf-videos"
 
 const corsConfig = {
   origin: [
     "http://localhost:3000",
     "http://localhost:3001",
-    process.env.FRONTEND_URL,
+    "http://localhost:3002",
+    ...appOrigins(),
     process.env.FRONTEND_URL?.replace("//app.", "//www."),
   ].filter((value): value is string => Boolean(value)),
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
@@ -196,9 +199,11 @@ const app = new Elysia()
   .use(routes.skillMarketRoutes)
   .use(routes.feedbackRoutes)
   .use(routes.adminRoutes)
+  .use(hfVideosRoutes)
   .listen({
     port: 3030,
     hostname: "0.0.0.0",
+    idleTimeout: 255,
   })
 
 console.log(
@@ -215,7 +220,11 @@ const shutdown = async (signal: string) => {
     // stop(false) closes the listening socket and idle keep-alive connections
     // immediately while waiting for all active in-flight HTTP requests/streams
     // and detached background agent runs to finish cleanly.
-    await Promise.all([app.stop(false), waitForActiveAgentRuns()])
+    await Promise.all([
+      app.stop(false),
+      waitForActiveAgentRuns(),
+      drainHfVideoChatRuns(),
+    ])
     await Promise.allSettled([flushSentry(), forceFlushTracing()])
     console.log(
       "[api] All in-flight requests and agent runs completed. Exiting.",

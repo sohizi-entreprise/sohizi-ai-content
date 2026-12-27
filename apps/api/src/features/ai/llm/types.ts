@@ -17,6 +17,7 @@ export type LlmCallInput = {
   tools?: ToolSet
   outputSchema?: z.ZodType
   maxOutputTokens?: number
+  temperature?: number
   reasoningEffort?: LlmReasoningEffort
   reasoningSummary?: "auto" | "none"
   gatewayModels?: string[]

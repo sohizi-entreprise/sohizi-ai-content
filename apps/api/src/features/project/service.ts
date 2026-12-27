@@ -13,9 +13,8 @@ import {
   calculateTextCredits,
   withBillingStream,
 } from "@/features/billing"
-import { estimateInputTokens } from "../ai/agent/utils/estimate-token"
-import { createBillableLlmClient } from "../ai/agent/utils/llm-client"
-import { streamEvents } from "../ai/agent/utils/llm-response"
+import { estimateInputTokens, streamEvents } from "@/agent/runtime"
+import { createBillableLlmClient } from "@/agent/harness/film-studio"
 import * as chatService from "../chat/service"
 import { getResolvedTextModel } from "../models/repo"
 import { getRandomFallbackIdea } from "./fallback-ideas"
@@ -86,12 +85,13 @@ async function maybeStartInitialKoliRun(params: {
     if (!resolvedSelection) return null
     const { model, reasoningEffort } = resolvedSelection
 
-    const estimatedCredits = calculateTextCredits(model, {
-      inputTokens: INITIAL_KOLI_INPUT_TOKEN_ESTIMATE,
-      outputTokens: INITIAL_KOLI_OUTPUT_TOKEN_ESTIMATE,
-    })
-    const minRequiredCredits = BigInt(
-      Math.ceil(estimatedCredits * ESTIMATE_OVERBOOKING_FACTOR),
+    const minRequiredCredits = calculateTextCredits(
+      model,
+      {
+        inputTokens: INITIAL_KOLI_INPUT_TOKEN_ESTIMATE,
+        outputTokens: INITIAL_KOLI_OUTPUT_TOKEN_ESTIMATE,
+      },
+      { holdFactor: ESTIMATE_OVERBOOKING_FACTOR },
     )
 
     const balance = await billingService.getBalance(params.organizationId)
@@ -278,7 +278,7 @@ export async function* streamProjectIdea(params: {
     data: { event: "ready" },
   })
 
-  if (balance < BigInt(estimatedCredits)) {
+  if (balance < estimatedCredits) {
     yield sse({
       event: "delta",
       data: { text: getRandomFallbackIdea(fallbackFormat) },

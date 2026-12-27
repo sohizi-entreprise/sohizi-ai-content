@@ -18,6 +18,7 @@ import {
   verification,
 } from "@/db/schema"
 import { Resend } from "resend"
+import { appOrigins, authBaseUrl } from "@/lib/app-origins"
 import { prepareAccountDeletion } from "@/features/account/delete-account"
 import { acceptingUsers } from "@/features/launch-gate"
 import {
@@ -224,9 +225,15 @@ export const ensureDefaultOrganizationForUser = async (user: {
 }
 
 export const auth = betterAuth({
-  baseURL: process.env.BETTER_AUTH_URL,
+  baseURL: authBaseUrl(),
   secret: process.env.BETTER_AUTH_SECRET,
-  trustedOrigins: [process.env.FRONTEND_URL!],
+  trustedOrigins: appOrigins(),
+  advanced: {
+    // Needed to see which app a proxied request came from.
+    trustedProxyHeaders: Boolean(process.env.SHORTS_WEB_URL),
+    // Set here because the cookie name must not depend on the base URL's form.
+    useSecureCookies: process.env.BETTER_AUTH_URL?.startsWith("https://"),
+  },
   database: drizzleAdapter(db, { provider: "pg" }),
   hooks: {
     before: createAuthMiddleware(async (ctx) => {

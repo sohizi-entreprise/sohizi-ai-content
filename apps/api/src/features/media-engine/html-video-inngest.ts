@@ -1,9 +1,13 @@
 import { NonRetriableError } from "inngest"
 import { captureUnexpectedError } from "@/sentry"
 import { inngest } from "@/lib/inngest/client"
-import { createAgentFromDefinition } from "@/features/ai/agent/core/agent-factory"
-import { Session } from "@/features/ai/agent/core/session"
-import { getAgentDefinition } from "@/features/ai/agent/core/agent-registry"
+import {
+  createAgentFromDefinition,
+  getAgentDefinition,
+  Session,
+  textFromAgentChunk,
+  withAgentTrace,
+} from "@/agent/harness/film-studio"
 import { getResolvedTextModel } from "@/features/models/repo"
 import type { UserModelMessage } from "ai"
 import { v4 as uuidv4 } from "uuid"
@@ -16,10 +20,6 @@ import {
 } from "../generation-request/stream-handler"
 import { appendRequestAssets } from "../generation-request/repo"
 import type { AssetMetadata, CompositionVariable } from "@/type"
-import {
-  textFromAgentChunk,
-  withAgentTrace,
-} from "@/features/ai/agent/utils/tracing"
 import { getErrorMessage } from "@/utils/get-error-message"
 
 type HtmlVideoEventData = {

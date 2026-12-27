@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test"
-import { SYSTEM_LEVEL_FILES } from "@/features/ai/agent/constants/system-files"
+import { SYSTEM_LEVEL_FILES } from "@/agent/harness/film-studio/constants/system-files"
 import {
   getCommands,
   loadCommands,

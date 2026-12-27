@@ -1,0 +1,487 @@
+/* Tiptap document editor typography and block styles for @sohizi/shorts-web */
+
+/* Layered so Tailwind utilities inside block node views win over the element rules below. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  .tiptap-editor-content {
+    font-family: var(--font-sans);
+    font-size: 1.0625rem;
+    line-height: 1.6875rem;
+    font-weight: 400;
+    letter-spacing: 0;
+    color: var(--text-primary);
+    caret-color: var(--fire-500);
+    word-break: break-word;
+  }
+
+  .tiptap-editor-content ::selection {
+    background-color: color-mix(in oklch, var(--fire-500) 42%, transparent);
+    color: var(--text-primary);
+  }
+
+  .tiptap-editor-content p.is-empty::before {
+    content: attr(data-placeholder);
+    float: left;
+    height: 0;
+    pointer-events: none;
+    color: var(--text-tertiary);
+    font-weight: 400;
+  }
+
+  .tiptap-editor-content > *:first-child {
+    margin-top: 0;
+  }
+
+  .tiptap-editor-content > *:last-child {
+    margin-bottom: 0;
+  }
+
+  /* Paragraphs — body/lg (17px / 27px, Regular 400) */
+  .tiptap-editor-content p {
+    margin: 0;
+    font-size: 1.0625rem;
+    line-height: 1.6875rem;
+    font-weight: 400;
+    letter-spacing: 0;
+    color: var(--text-primary);
+  }
+
+  .tiptap-editor-content p + p {
+    margin-top: 1.75rem;
+  }
+
+  /* Voice direction tag lines — mono/md (13px / 18px, Geist Mono Regular, --text-fire) */
+  .tiptap-editor-content .tiptap-voice-tag,
+  .tiptap-editor-content p.tiptap-voice-tag-line {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    font-weight: 400;
+    letter-spacing: 0;
+    color: var(--text-fire);
+  }
+
+  .tiptap-editor-content p.tiptap-voice-tag-line {
+    padding-block: 0.25rem;
+  }
+
+  .tiptap-editor-content p.tiptap-voice-tag-line + p {
+    margin-top: 0.625rem;
+  }
+
+  /* Headings — Figma type scale (heading/lg, heading/md, heading/sm, label/md) */
+  .tiptap-editor-content h1,
+  .tiptap-editor-content h2,
+  .tiptap-editor-content h3,
+  .tiptap-editor-content h4 {
+    font-family: var(--font-sans);
+    color: var(--text-primary);
+  }
+
+  /* heading/lg: 28px / 34px, Regular 400, -0.02em */
+  .tiptap-editor-content h1 {
+    font-size: 1.75rem;
+    line-height: 2.125rem;
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    margin-top: 2rem;
+    margin-bottom: 1.75rem;
+  }
+
+  .tiptap-editor-content h1:has(+ p.tiptap-doc-subtitle) {
+    margin-bottom: 0;
+  }
+
+  /* Document subtitle beneath h1 — body/md (14px / 21px, Regular 400, --text-secondary) */
+  .tiptap-editor-content h1 + p.tiptap-doc-subtitle {
+    margin-top: 0.25rem;
+    margin-bottom: 2rem;
+    font-size: 0.875rem;
+    line-height: 1.3125rem;
+    font-weight: 400;
+    letter-spacing: 0;
+    color: var(--text-secondary);
+  }
+
+  /* heading/md: 20px / 26px, Medium 500, -0.012em */
+  .tiptap-editor-content h2 {
+    font-size: 1.25rem;
+    line-height: 1.625rem;
+    font-weight: 500;
+    letter-spacing: -0.012em;
+    margin-top: 1.75rem;
+    margin-bottom: 0.75rem;
+  }
+
+  /* heading/sm: 16px / 22px, Medium 500, -0.005em */
+  .tiptap-editor-content h3 {
+    font-size: 1rem;
+    line-height: 1.375rem;
+    font-weight: 500;
+    letter-spacing: -0.005em;
+    margin-top: 1.5rem;
+    margin-bottom: 0.5rem;
+  }
+
+  /* label/md: 14px / 20px, Medium 500 */
+  .tiptap-editor-content h4 {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    margin-top: 1.25rem;
+    margin-bottom: 0.375rem;
+  }
+
+  /* Inline styles */
+  .tiptap-editor-content strong {
+    font-weight: 500;
+    color: var(--text-primary);
+  }
+
+  .tiptap-editor-content em {
+    font-style: italic;
+  }
+
+  .tiptap-editor-content s {
+    color: var(--text-tertiary);
+    text-decoration: line-through;
+  }
+
+  .tiptap-editor-content a {
+    color: var(--text-fire);
+    text-decoration: underline;
+    text-underline-offset: 0.1875rem;
+    transition: opacity 0.15s ease;
+  }
+
+  .tiptap-editor-content a:hover {
+    opacity: 0.85;
+  }
+
+  /* Lists */
+  .tiptap-editor-content ul,
+  .tiptap-editor-content ol {
+    margin: 0.75rem 0;
+    padding-left: 1.5rem;
+  }
+
+  .tiptap-editor-content ul {
+    list-style-type: disc;
+  }
+
+  .tiptap-editor-content ol {
+    list-style-type: decimal;
+  }
+
+  .tiptap-editor-content li {
+    margin: 0.375rem 0;
+    font-size: 1.0625rem;
+    line-height: 1.6875rem;
+    color: var(--text-primary);
+  }
+
+  .tiptap-editor-content li::marker {
+    color: var(--text-tertiary);
+  }
+
+  .tiptap-editor-content li > p {
+    margin: 0;
+  }
+
+  /* Task list */
+  .tiptap-editor-content ul[data-type="taskList"] {
+    list-style: none;
+    padding-left: 0.25rem;
+  }
+
+  .tiptap-editor-content ul[data-type="taskList"] li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.625rem;
+  }
+
+  .tiptap-editor-content ul[data-type="taskList"] li > label {
+    flex-shrink: 0;
+    margin-top: 0.3125rem;
+    user-select: none;
+  }
+
+  .tiptap-editor-content
+    ul[data-type="taskList"]
+    li
+    > label
+    input[type="checkbox"] {
+    appearance: none;
+    width: 1rem;
+    height: 1rem;
+    border-radius: 0.25rem;
+    border: 1px solid var(--border-strong);
+    background-color: var(--surface-2);
+    cursor: pointer;
+    display: grid;
+    place-content: center;
+    transition:
+      background-color 0.15s ease,
+      border-color 0.15s ease;
+  }
+
+  .tiptap-editor-content
+    ul[data-type="taskList"]
+    li
+    > label
+    input[type="checkbox"]:checked {
+    background-color: var(--action-fire);
+    border-color: var(--action-fire);
+  }
+
+  .tiptap-editor-content
+    ul[data-type="taskList"]
+    li
+    > label
+    input[type="checkbox"]:checked::before {
+    content: "";
+    width: 0.375rem;
+    height: 0.625rem;
+    border: solid var(--text-on-fire);
+    border-width: 0 0.125rem 0.125rem 0;
+    transform: rotate(45deg) translate(-0.03125rem, -0.03125rem);
+  }
+
+  .tiptap-editor-content ul[data-type="taskList"] li > div {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .tiptap-editor-content
+    ul[data-type="taskList"]
+    li[data-checked="true"]
+    > div {
+    color: var(--text-tertiary);
+    text-decoration: line-through;
+  }
+
+  /* Blockquote */
+  .tiptap-editor-content blockquote {
+    margin: 1.25rem 0;
+    padding: 0.25rem 0 0.25rem 1rem;
+    border-left: 2px solid var(--border-fire);
+    color: var(--text-secondary);
+  }
+
+  .tiptap-editor-content blockquote p {
+    color: var(--text-secondary);
+  }
+
+  /* Inline code & code blocks — mono/md (13px / 18px, Geist Mono Regular) */
+  .tiptap-editor-content code {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    font-weight: 400;
+    background-color: var(--surface-3);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-xs);
+    padding: 0.125rem 0.375rem;
+    color: var(--text-primary);
+  }
+
+  .tiptap-editor-content pre {
+    margin: 1.25rem 0;
+    padding: 0.875rem 1rem;
+    border-radius: var(--radius-md);
+    background-color: var(--surface-1);
+    border: 1px solid var(--border-subtle);
+    overflow-x: auto;
+  }
+
+  .tiptap-editor-content pre code {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    font-weight: 400;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    color: var(--text-primary);
+  }
+
+  /* Horizontal rule */
+  .tiptap-editor-content hr {
+    margin: 1.75rem 0;
+    border: 0;
+    height: 1px;
+    background-color: var(--border-subtle);
+  }
+
+  /* Images */
+  .tiptap-editor-content img {
+    max-width: 100%;
+    height: auto;
+    border-radius: var(--radius-md);
+    margin: 1rem 0;
+    display: block;
+  }
+
+  /* Koli components: block node views get the same rhythm as tables and code.
+     Inline ones are spans; gallery tiles and grid columns are display: contents. */
+  .tiptap-editor-content div.react-renderer[class*="node-koli"] {
+    margin: 1.25rem 0;
+  }
+
+  /* Cues inside a beat are separated by a rule, not by space. */
+  .tiptap-editor-content div.react-renderer.node-koliCue {
+    margin: 0;
+  }
+
+  .tiptap-editor-content > div.react-renderer[class*="node-koli"]:first-child,
+  .tiptap-editor-content
+    [data-node-view-content-react]
+    > div.react-renderer[class*="node-koli"]:first-child {
+    margin-top: 0;
+  }
+
+  .tiptap-editor-content > div.react-renderer[class*="node-koli"]:last-child,
+  .tiptap-editor-content
+    [data-node-view-content-react]
+    > div.react-renderer[class*="node-koli"]:last-child {
+    margin-bottom: 0;
+  }
+
+  .tiptap-editor-content [data-node-view-wrapper] img {
+    margin: 0;
+  }
+
+  /* Tables */
+  .tiptap-editor-content .tableWrapper {
+    margin: 1.25rem 0;
+    overflow-x: auto;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .tiptap-editor-content table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+    line-height: 1.3125rem;
+  }
+
+  .tiptap-editor-content th,
+  .tiptap-editor-content td {
+    border-bottom: 1px solid var(--border-subtle);
+    border-right: 1px solid var(--border-subtle);
+    padding: 0.625rem 0.875rem;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .tiptap-editor-content th:last-child,
+  .tiptap-editor-content td:last-child {
+    border-right: 0;
+  }
+
+  .tiptap-editor-content tr:last-child td {
+    border-bottom: 0;
+  }
+
+  /* Table headers — label/sm (12px / 16px, Medium 500, +0.02em) */
+  .tiptap-editor-content th {
+    background-color: var(--surface-2);
+    font-weight: 500;
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+    line-height: 1rem;
+    letter-spacing: 0.02em;
+  }
+
+  .tiptap-editor-content td {
+    background-color: var(--surface-1);
+    color: var(--text-primary);
+    font-size: 0.875rem;
+    line-height: 1.3125rem;
+    font-weight: 400;
+  }
+
+  /* Tiptap wraps cell content in paragraphs; keep them on the cell's scale. */
+  .tiptap-editor-content th p,
+  .tiptap-editor-content td p {
+    margin: 0;
+    font-size: inherit;
+    line-height: inherit;
+    font-weight: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+  }
+
+  .tiptap-editor-content th p + p,
+  .tiptap-editor-content td p + p {
+    margin-top: 0.375rem;
+  }
+
+  /* Koli streaming: content not typed in yet stays out of the layout. */
+  .tiptap-editor-content .koli-stream-pending {
+    display: none !important;
+  }
+
+  .tiptap-editor-content td.koli-stream-pending,
+  .tiptap-editor-content th.koli-stream-pending {
+    display: table-cell !important;
+    visibility: hidden;
+  }
+
+  .tiptap-editor-content .koli-stream-inserted {
+    border-radius: 0.125rem;
+    background-color: color-mix(in srgb, var(--koli-500) 14%, transparent);
+  }
+
+  .tiptap-editor-content .koli-stream-inserted.is-settling {
+    animation: koli-stream-settle 1.2s ease-out forwards;
+  }
+
+  .tiptap-editor-content .koli-cursor {
+    position: relative;
+    display: inline-block;
+    width: 0;
+    height: 1em;
+    vertical-align: text-bottom;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  .tiptap-editor-content .koli-cursor::before {
+    content: "";
+    position: absolute;
+    top: -0.125em;
+    left: -0.0625rem;
+    width: 0.125rem;
+    height: 1.25em;
+    border-radius: 0.0625rem;
+    background-color: var(--koli-500);
+    box-shadow: var(--shadow-glow-koli);
+  }
+
+  .tiptap-editor-content .koli-cursor-label {
+    position: absolute;
+    bottom: calc(1.125em + 0.125rem);
+    left: -0.0625rem;
+    padding: 0 0.3125rem;
+    border-radius: 0.375rem 0.375rem 0.375rem 0.125rem;
+    background-color: var(--koli-500);
+    color: var(--koli-900);
+    font-family: var(--font-sans, inherit);
+    font-size: 0.6875rem;
+    font-style: normal;
+    font-weight: 500;
+    line-height: 1rem;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+}
+
+@keyframes koli-stream-settle {
+  to {
+    background-color: transparent;
+  }
+}

@@ -1,5 +1,5 @@
 import type { CompositionVariable } from "@/type"
-import type { SubmitHtmlCompositionDoneInput } from "@/features/ai/agent/tools/submit-html-composition"
+import type { SubmitHtmlCompositionDoneInput } from "@/agent/harness/film-studio/tools/submit-html-composition"
 
 export type HtmlCompositionSubmission = {
   html: string

@@ -1,0 +1,30 @@
+{
+  "include": ["**/*.ts", "**/*.tsx"],
+  "compilerOptions": {
+    "target": "ES2022",
+    "jsx": "react-jsx",
+    "module": "ESNext",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"],
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": false,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedSideEffectImports": true,
+    "paths": {
+      "@/*": ["./src/*"],
+      "@sohizi/ui/*": ["./../../packages/ui/src/*"],
+      "@sohizi/ui/utils": ["./../../packages/ui/src/lib/utils.ts"],
+      "@sohizi/ui/styles.css": ["./../../packages/ui/src/styles.css"],
+      "@sohizi/ui-v2": ["./../../packages/ui-v2/src/index.ts"],
+      "@sohizi/ui-v2/*": ["./../../packages/ui-v2/src/*"],
+      "@sohizi/ui-v2/utils": ["./../../packages/ui-v2/src/lib/utils.ts"],
+      "@sohizi/ui-v2/styles.css": ["./../../packages/ui-v2/src/styles.css"]
+    }
+  }
+}

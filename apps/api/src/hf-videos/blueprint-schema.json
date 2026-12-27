@@ -1,0 +1,416 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sohizi.com/schemas/vbp-4.0.json",
+  "title": "Video Blueprint 4.0",
+  "description": "A screenplay (bible + scenes of timed events) plus its coverage (shots), written by a planner or analyzer agent and read by the VBP compiler. See SPEC.md.",
+  "type": "object",
+  "required": ["vbp", "meta", "origin", "style", "scenes"],
+  "additionalProperties": false,
+  "properties": {
+    "vbp": { "const": "4.0" },
+    "meta": {
+      "type": "object",
+      "required": ["id", "canvas"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "title": { "type": "string" },
+        "type": { "type": "string" },
+        "lang": { "type": "string" },
+        "canvas": {
+          "type": "array",
+          "prefixItems": [
+            { "type": "integer" },
+            { "type": "integer" },
+            { "type": "number" }
+          ],
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "[width, height, fps]"
+        },
+        "target_dur": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "origin": {
+      "type": "object",
+      "required": ["mode"],
+      "additionalProperties": false,
+      "properties": {
+        "mode": { "enum": ["planned", "analyzed"] },
+        "brief": { "type": "string" },
+        "source": {
+          "type": "object",
+          "required": ["uri", "rights"],
+          "additionalProperties": false,
+          "properties": {
+            "uri": { "type": "string" },
+            "dur": { "type": "number" },
+            "rights": { "enum": ["owned", "licensed", "reference_only"] }
+          }
+        },
+        "fidelity": { "$ref": "#/$defs/fidelity" },
+        "retime": { "enum": ["fit_audio", "lock"] }
+      }
+    },
+    "style": {
+      "type": "object",
+      "required": ["look"],
+      "additionalProperties": false,
+      "properties": {
+        "look": { "type": "string" },
+        "palette": { "type": "array", "items": { "$ref": "#/$defs/hex" } },
+        "avoid": { "type": "array", "items": { "type": "string" } },
+        "fonts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["family"],
+            "additionalProperties": false,
+            "properties": {
+              "family": { "type": "string" },
+              "weight": { "type": "integer" },
+              "track": { "type": "number" },
+              "case": { "enum": ["upper", "lower", "title", "as_is"] }
+            }
+          }
+        },
+        "ease": { "type": "string" },
+        "safe": { "type": "number", "minimum": 0, "maximum": 0.5 }
+      }
+    },
+    "chars": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/id" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string" },
+          "desc": {
+            "type": "string",
+            "description": "Permanent appearance. Omit for voice-only characters (narrator)."
+          },
+          "looks": {
+            "type": "object",
+            "additionalProperties": { "type": "string" }
+          },
+          "voice": {
+            "oneOf": [
+              { "type": "string", "description": "Casting description." },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "cast": { "type": "string" },
+                  "id": { "type": ["string", "null"] },
+                  "wpm": { "type": "number" }
+                }
+              }
+            ]
+          },
+          "ref": { "type": "string" },
+          "conf": { "$ref": "#/$defs/conf" }
+        }
+      }
+    },
+    "places": { "$ref": "#/$defs/thing_map" },
+    "props": { "$ref": "#/$defs/thing_map" },
+    "media": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/id" },
+      "additionalProperties": {
+        "type": "object",
+        "required": ["kind"],
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "map",
+              "logo",
+              "image",
+              "footage",
+              "screen",
+              "audio",
+              "data"
+            ]
+          },
+          "name": { "type": "string" },
+          "desc": { "type": "string" },
+          "ref": { "type": "string" }
+        }
+      }
+    },
+    "scenes": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/scene" }
+    },
+    "graphics": { "type": "array", "items": { "$ref": "#/$defs/layer" } },
+    "music": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "make"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "make": { "enum": ["stock", "ai", "user"] },
+          "desc": { "type": "string" },
+          "tags": { "type": "array", "items": { "type": "string" } },
+          "ref": { "type": "string" },
+          "bpm": { "type": "number" },
+          "meter": { "type": "integer" },
+          "in": { "$ref": "#/$defs/time" },
+          "out": { "$ref": "#/$defs/time" },
+          "gain": { "type": "number" },
+          "fade": { "$ref": "#/$defs/pair" },
+          "duck": { "type": "boolean" }
+        }
+      }
+    },
+    "defaults": { "type": "object" },
+    "unknowns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["at", "q"],
+        "additionalProperties": false,
+        "properties": {
+          "at": { "type": "string" },
+          "q": { "type": "string" },
+          "default": {}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "hex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+    "conf": { "type": "number", "minimum": 0, "maximum": 1 },
+    "pair": {
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "fidelity": { "enum": ["exact", "style", "structure"] },
+    "ids": {
+      "oneOf": [
+        { "$ref": "#/$defs/id" },
+        { "type": "array", "items": { "$ref": "#/$defs/id" } }
+      ]
+    },
+    "time": {
+      "oneOf": [
+        { "type": "number" },
+        {
+          "type": "string",
+          "pattern": "^(video\\.end|[a-z][a-z0-9_]*\\.(start|end|(w|we):[A-Za-z0-9']+(~[0-9]+)?|(bar|beat):[0-9]+))([+-][0-9]+(\\.[0-9]+)?)?$"
+        }
+      ]
+    },
+    "move": {
+      "type": "string",
+      "pattern": "^[a-z_]+(\\+[a-z_]+)*(:(slow|med|fast|[0-9.]+>[0-9.]+))?$"
+    },
+    "timed": { "type": "string", "pattern": "^[a-z_]+(:[0-9.]+)?$" },
+    "make": {
+      "enum": [
+        "ai_video",
+        "ai_image",
+        "stock_video",
+        "stock_image",
+        "mograph",
+        "user"
+      ]
+    },
+    "thing_map": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/id" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string" },
+          "desc": { "type": "string" },
+          "ref": { "type": "string" },
+          "conf": { "$ref": "#/$defs/conf" }
+        }
+      }
+    },
+    "cam": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "size": {
+          "enum": [
+            "EWS",
+            "WS",
+            "MWS",
+            "MS",
+            "MCU",
+            "CU",
+            "ECU",
+            "INSERT",
+            "AERIAL",
+            "TOP"
+          ]
+        },
+        "angle": { "enum": ["eye", "low", "high", "top_down", "dutch", "pov"] },
+        "on": { "$ref": "#/$defs/ids" },
+        "ots": { "$ref": "#/$defs/id" },
+        "move": { "$ref": "#/$defs/move" },
+        "lens": { "type": "number" },
+        "dof": { "enum": ["shallow", "medium", "deep"] },
+        "light": { "type": "string" }
+      }
+    },
+    "scene": {
+      "type": "object",
+      "required": ["id", "events", "shots"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "intent": { "type": "string" },
+        "at": { "$ref": "#/$defs/id" },
+        "time": { "type": "string" },
+        "cast": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^(L|C|R)( .*)?$"
+          }
+        },
+        "look": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "amb": { "type": "string" },
+        "cam": { "$ref": "#/$defs/cam" },
+        "fid": { "$ref": "#/$defs/fidelity" },
+        "events": { "type": "array", "items": { "$ref": "#/$defs/event" } },
+        "shots": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/shot" }
+        }
+      }
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "oneOf": [
+        { "required": ["line", "who"] },
+        { "required": ["act"] },
+        { "required": ["sfx"] },
+        { "required": ["wait"] }
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "who": { "$ref": "#/$defs/ids" },
+        "line": { "type": "string" },
+        "how": { "type": "string" },
+        "pause": {
+          "type": "object",
+          "additionalProperties": { "type": "number" }
+        },
+        "off": { "type": "boolean" },
+        "act": { "type": "string" },
+        "sfx": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "wait": { "type": "number" },
+        "dur": { "type": "number" },
+        "at": { "$ref": "#/$defs/time" },
+        "gain": { "type": "number" },
+        "src": { "$ref": "#/$defs/pair" },
+        "conf": { "$ref": "#/$defs/conf" }
+      }
+    },
+    "shot": {
+      "type": "object",
+      "required": ["id", "make"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "end": { "$ref": "#/$defs/time" },
+        "in": {
+          "type": "string",
+          "pattern": "^(cut|(dissolve|fade_black|fade_white|whip_l|whip_r|wipe_l|wipe_r|match):[0-9.]+)$"
+        },
+        "out": {
+          "type": "string",
+          "pattern": "^(fade_black|fade_white):[0-9.]+$"
+        },
+        "at": { "$ref": "#/$defs/id" },
+        "cam": { "$ref": "#/$defs/cam" },
+        "shows": { "type": "array", "items": { "$ref": "#/$defs/id" } },
+        "make": { "$ref": "#/$defs/make" },
+        "alt": { "$ref": "#/$defs/make" },
+        "desc": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "tpl": { "type": "string" },
+        "data": { "type": "object" },
+        "uses": { "type": "array", "items": { "$ref": "#/$defs/id" } },
+        "still": { "enum": ["kenburns", "parallax"] },
+        "over": { "type": "array", "items": { "$ref": "#/$defs/layer" } },
+        "fid": { "$ref": "#/$defs/fidelity" },
+        "src": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "t": { "$ref": "#/$defs/pair" },
+            "kf": { "type": "array", "items": { "type": "number" } }
+          }
+        },
+        "conf": { "$ref": "#/$defs/conf" }
+      }
+    },
+    "layer": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "make": { "$ref": "#/$defs/make" },
+        "alt": { "$ref": "#/$defs/make" },
+        "desc": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "tpl": { "type": "string" },
+        "text": { "type": "string" },
+        "data": { "type": "object" },
+        "lines": {
+          "oneOf": [
+            { "const": "all" },
+            { "type": "array", "items": { "$ref": "#/$defs/id" } }
+          ]
+        },
+        "uses": { "type": "array", "items": { "$ref": "#/$defs/id" } },
+        "font": { "type": "string" },
+        "color": { "$ref": "#/$defs/hex" },
+        "rect": {
+          "type": "array",
+          "items": { "type": "number" },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "blend": {
+          "enum": [
+            "normal",
+            "screen",
+            "add",
+            "multiply",
+            "overlay",
+            "soft_light"
+          ]
+        },
+        "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "fx": { "type": "array", "items": { "type": "string" } },
+        "in": { "$ref": "#/$defs/time" },
+        "out": { "$ref": "#/$defs/time" },
+        "enter": { "$ref": "#/$defs/timed" },
+        "exit": { "$ref": "#/$defs/timed" },
+        "move": { "$ref": "#/$defs/move" },
+        "conf": { "$ref": "#/$defs/conf" }
+      }
+    }
+  }
+}

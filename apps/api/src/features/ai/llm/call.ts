@@ -54,6 +54,9 @@ function callSettings(input: LlmCallInput, extras: ModelCallExtras) {
     tools: input.tools,
     maxRetries: 0,
     maxOutputTokens: input.maxOutputTokens,
+    ...(input.temperature !== undefined
+      ? { temperature: input.temperature }
+      : {}),
     output: buildOutput(input.outputSchema),
     experimental_download: extras.download,
     telemetry: {

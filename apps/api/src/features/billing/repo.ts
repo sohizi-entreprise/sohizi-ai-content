@@ -16,8 +16,9 @@ import {
   ReservationExpiredError,
   ReservationNotFoundError,
 } from "./errors"
-import { LOADED_COST_USD_PER_CREDIT } from "./constants"
-import type { Credits } from "./types"
+import { USD_PER_CREDIT } from "./constants"
+import { microcreditsToCredits } from "./credits"
+import type { Microcredits } from "./types"
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
 type Wallet = OrganizationWallet
@@ -145,6 +146,21 @@ export async function getBalance(orgId: string): Promise<bigint> {
   return (await getBalances(orgId)).balance
 }
 
+/** Whether a grant was already made, at whatever price or size applied then. */
+export async function hasGrant(idempotencyKey: string): Promise<boolean> {
+  const [existing] = await db
+    .select({ id: billingLedger.id })
+    .from(billingLedger)
+    .where(
+      and(
+        eq(billingLedger.idempotencyKey, idempotencyKey),
+        eq(billingLedger.kind, "topup"),
+      ),
+    )
+    .limit(1)
+  return existing !== undefined
+}
+
 /** Claim the ledger key before changing the wallet. Retrying an identical grant is a no-op. */
 async function claimGrant(
   tx: Tx,
@@ -202,7 +218,7 @@ async function finishGrant(tx: Tx, wallet: Wallet, key: string): Promise<void> {
 
 export async function topup(input: {
   organizationId: string
-  amount: Credits
+  amount: Microcredits
   idempotencyKey: string
   source?: "balance" | "payg"
   metadata?: Record<string, unknown>
@@ -223,7 +239,7 @@ export async function topup(input: {
 
 export async function grantSubscriptionCredits(input: {
   organizationId: string
-  amount: Credits
+  amount: Microcredits
   periodEnd: Date
   idempotencyKey: string
   metadata?: Record<string, unknown>
@@ -313,7 +329,7 @@ export const revokeSubscriptionGrant = (input: {
 
 export async function grantPaygCredits(input: {
   organizationId: string
-  amount: Credits
+  amount: Microcredits
   idempotencyKey: string
   purchasedAt?: Date
   metadata?: Record<string, unknown>
@@ -344,7 +360,7 @@ export async function reserve(input: {
   organizationId: string
   userId?: string | null
   operation: string
-  estimatedCredits: Credits
+  estimatedCredits: Microcredits
   ttlMs: number
   idempotencyKey: string
   id?: string
@@ -484,7 +500,7 @@ function debitAvailable(
 
 export async function settle(input: {
   reservationId: string
-  actualCredits: Credits
+  actualCredits: Microcredits
   providerCostUsd?: number
   metadata?: Record<string, unknown>
 }): Promise<BillingReservation> {
@@ -517,10 +533,10 @@ export async function settle(input: {
       await saveWallet(wallet, tx)
     }
 
-    const chargedCredits =
+    const chargedMicrocredits =
       currentReservation.estimatedCredits - (balanceDelta + paygDelta)
     const chargedCostUsd = Number(
-      (Number(chargedCredits) * LOADED_COST_USD_PER_CREDIT).toFixed(6),
+      (microcreditsToCredits(chargedMicrocredits) * USD_PER_CREDIT).toFixed(8),
     )
     const providerCostUsd =
       input.providerCostUsd ??
@@ -531,8 +547,9 @@ export async function settle(input: {
     const settlementMetadata: Record<string, unknown> = {
       ...input.metadata,
       ...(providerCostUsd !== undefined ? { providerCostUsd } : {}),
-      chargedCredits: Number(chargedCredits),
+      chargedMicrocredits: Number(chargedMicrocredits),
       chargedCostUsd,
+      usdPerCredit: USD_PER_CREDIT,
     }
 
     const [reservation] = await tx

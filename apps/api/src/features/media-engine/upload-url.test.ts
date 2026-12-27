@@ -216,6 +216,7 @@ describe("Cloudflare Worker URL upload delegation", () => {
       url: "https://media-dev.sohizi.com/videos/123/clip.mp4",
       storageKey: "videos/123/clip.mp4",
       size: 1048576,
+      contentType: "video/mp4",
     })
   })
 })

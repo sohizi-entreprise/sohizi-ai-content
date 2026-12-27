@@ -1,4 +1,5 @@
 import { describe, expect, it, mock } from "bun:test"
+import type { Microcredits } from "@/features/billing/types"
 import type { TranscriptionModel, TranscriptionResult } from "ai"
 import type { BillingService } from "@/features/billing/service"
 import type {
@@ -98,14 +99,13 @@ describe("Whisper pricing model", () => {
   })
 
   it("converts Whisper USD cost to estimated and actual credits", () => {
-    // 60 seconds = $0.006 raw -> * 1.25 audio overhead = $0.0075 -> / $0.003 = 2.5 -> ceil = 3 credits
-    // With 1.15 overbooking: ceil(3 * 1.15) = 4 credits
-    expect(estimateWhisperCredits(60)).toBe(4n)
-    expect(actualWhisperCredits(0.006)).toBe(3n)
+    // $0.006 + 10% audio overhead = $0.0066 = 0.66 credits, held at 1.15x.
+    expect(estimateWhisperCredits(60)).toEqual(759_000n as Microcredits)
+    expect(actualWhisperCredits(0.006)).toEqual(660_000n as Microcredits)
 
-    // Short clips: baseCredits = 1 -> ceil(1 * 1.15) = 2 credits reserved, 1 credit actual
-    expect(estimateWhisperCredits(3)).toBe(2n)
-    expect(actualWhisperCredits(0.0003)).toBe(1n)
+    // Short clips cost a small part of a credit, not a whole one.
+    expect(estimateWhisperCredits(3)).toEqual(37_950n as Microcredits)
+    expect(actualWhisperCredits(0.0003)).toEqual(33_000n as Microcredits)
   })
 })
 
@@ -184,11 +184,11 @@ describe("createBillableWhisperTranscriber", () => {
 
     expect(reserves).toHaveLength(1)
     expect(reserves[0]?.operation).toBe(`transcription:${WHISPER_MODEL_ID}`)
-    expect(reserves[0]?.estimatedCredits).toBe(4n)
+    expect(reserves[0]?.estimatedCredits).toEqual(759_000n as Microcredits)
 
     expect(settlements).toHaveLength(1)
     expect(settlements[0]?.reservationId).toBe("res-1")
-    expect(settlements[0]?.actualCredits).toBe(3n)
+    expect(settlements[0]?.actualCredits).toEqual(660_000n as Microcredits)
     expect(settlements[0]?.providerCostUsd).toBe(0.006)
     expect(settlements[0]?.metadata).toEqual({
       runId: "run-1",
@@ -262,8 +262,8 @@ describe("createBillableWhisperTranscriber", () => {
     expect(output.costUsd).toBeCloseTo(0.012, 8)
     expect(settlements).toHaveLength(1)
     expect(settlements[0]?.providerCostUsd).toBeCloseTo(0.012, 8)
-    // $0.012 * 1.25 = $0.015 / $0.003 = 5 credits
-    expect(settlements[0]?.actualCredits).toBe(5n)
+    // $0.012 + 10% overhead = 1.32 credits
+    expect(settlements[0]?.actualCredits).toEqual(1_320_000n as Microcredits)
   })
 
   it("refunds reservation when transcription fails", async () => {

@@ -13,12 +13,9 @@ import {
 import { Spinner } from "@sohizi/ui/spinner"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@sohizi/ui/tabs"
 import { Check, ChevronDown, ExternalLink, Wallet } from "lucide-react"
-import {
-  BillingCreditsSummary,
-  billingRequest,
-  formatCredits,
-} from "./billing-summary"
-import type { BillingSummary } from "./billing-summary"
+import { billingRequest, formatCreditCost } from "@sohizi/account"
+import { BillingCreditsSummary } from "./billing-summary"
+import type { BillingSummary } from "@sohizi/account"
 import type {
   ModelPreferenceCostParameter,
   ModelPreferenceEstimate,
@@ -48,9 +45,9 @@ import { useSession } from "@/lib/auth-client"
 export function formatEstimateText(estimate: ModelPreferenceEstimate | null) {
   if (!estimate) return null
   if (estimate.kind === "range") {
-    return `${formatCredits(estimate.minCredits)} - ${formatCredits(estimate.maxCredits)} ${estimate.unitLabel}`
+    return `${formatCreditCost(estimate.minCredits)} - ${formatCreditCost(estimate.maxCredits)} ${estimate.unitLabel}`
   }
-  return `${formatCredits(estimate.credits)} ${estimate.unitLabel}`
+  return `${formatCreditCost(estimate.credits)} ${estimate.unitLabel}`
 }
 
 function areParametersEqual(

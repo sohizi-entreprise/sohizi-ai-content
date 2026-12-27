@@ -1,13 +1,15 @@
 import { Elysia } from "elysia"
+import { appUrl, type AppId } from "@/lib/app-origins"
 import Stripe from "stripe"
 import { and, eq, isNull } from "drizzle-orm"
 import { db } from "@/db"
 import { organizationWallets } from "@/db/schema"
 import { BadRequest, Forbidden } from "@/features/error"
+import { creditsToMicrocredits } from "./credits"
 import { billingService } from "./service"
 import { configuredPrices, requireStripe } from "./stripe-client"
 
-const MAX_CREDITS = 50_000
+const MAX_CREDITS = 15_000
 const priceId = (price: Stripe.Price) =>
   typeof price.product === "string" ? price.product : price.product.id
 const id = (value: string | { id: string } | null) =>
@@ -157,10 +159,15 @@ async function ensureCustomer(organizationId: string, email?: string) {
   return customerId
 }
 
-function billingUrl() {
-  if (!process.env.FRONTEND_URL)
-    throw new Error("FRONTEND_URL is required for billing")
-  return new URL("/account/billing", process.env.FRONTEND_URL).toString()
+const BILLING_PATHS: Record<AppId, string> = {
+  web: "/account/billing",
+  shorts: "/settings/billing",
+}
+
+export function billingUrl(app: AppId) {
+  const base = appUrl(app)
+  if (!base) throw new Error(`The address of the ${app} app is not configured`)
+  return new URL(BILLING_PATHS[app], base).toString()
 }
 
 export async function checkout(
@@ -169,6 +176,7 @@ export async function checkout(
   kind: "plan" | "pack",
   units?: number,
   email?: string,
+  app: AppId = "web",
 ) {
   const product = await getCatalogProduct(productId, kind)
   const wallet = await getBilling(organizationId)
@@ -210,8 +218,8 @@ export async function checkout(
     ...(kind === "plan"
       ? { subscription_data: { metadata: { organizationId } } }
       : { metadata: { organizationId, kind: "credit_top_up" } }),
-    success_url: `${billingUrl()}?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: billingUrl(),
+    success_url: `${billingUrl(app)}?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: billingUrl(app),
   })
   if (!session.url) throw new Error("Stripe did not return a checkout URL")
   return { url: session.url }
@@ -301,14 +309,14 @@ export async function cancel(organizationId: string, resume = false) {
   return { pending: !resume }
 }
 
-export async function portal(organizationId: string) {
+export async function portal(organizationId: string, app: AppId = "web") {
   const wallet = await getBilling(organizationId)
   if (!wallet?.stripeCustomerId) throw new BadRequest("No billing customer yet")
   if (!process.env.STRIPE_PORTAL_CONFIGURATION_ID)
     throw new Error("Restricted Stripe portal configuration is required")
   const session = await requireStripe().billingPortal.sessions.create({
     customer: wallet.stripeCustomerId,
-    return_url: billingUrl(),
+    return_url: billingUrl(app),
     configuration: process.env.STRIPE_PORTAL_CONFIGURATION_ID,
   })
   return { url: session.url }
@@ -390,20 +398,24 @@ async function grantInvoice(invoice: Stripe.Invoice) {
     periodStart <= wallet.periodStart
   )
     return
-  await billingService.grantSubscriptionCredits({
-    organizationId,
-    amount: BigInt(product.credits!),
-    periodEnd,
-    idempotencyKey: `stripe:invoice:${invoice.id}`,
-    metadata: { invoiceId: invoice.id, subscriptionId },
-  })
+  const allowance = creditsToMicrocredits(product.credits!)
+  const idempotencyKey = `stripe:invoice:${invoice.id}`
+  // Reconciliation replays paid invoices, and a plan's credits may have changed.
+  if (!(await billingService.hasGrant(idempotencyKey)))
+    await billingService.grantSubscriptionCredits({
+      organizationId,
+      amount: allowance,
+      periodEnd,
+      idempotencyKey,
+      metadata: { invoiceId: invoice.id, subscriptionId },
+    })
   await db
     .update(organizationWallets)
     .set({
       stripeSubscriptionId: sub.id,
       productId: product.id,
       productName: product.name,
-      allowance: BigInt(product.credits!),
+      allowance,
       status: sub.status,
       periodStart,
       periodEnd,
@@ -429,6 +441,9 @@ async function grantCreditCheckout(session: Stripe.Checkout.Session) {
     session.metadata.organizationId !== organizationId
   )
     throw new Error(`Unmapped Stripe credit checkout ${session.id}`)
+  const idempotencyKey = `stripe:checkout:${session.id}`
+  // Reconciliation replays old checkouts, which may have used an earlier price.
+  if (await billingService.hasGrant(idempotencyKey)) return
   const lines = await requireStripe().checkout.sessions.listLineItems(
     session.id,
     { limit: 2 },
@@ -446,9 +461,9 @@ async function grantCreditCheckout(session: Stripe.Checkout.Session) {
     throw new Error(`Invalid Stripe credit checkout ${session.id}`)
   await billingService.grantPaygCredits({
     organizationId: organizationId!,
-    amount: BigInt(units!),
+    amount: creditsToMicrocredits(units!),
     purchasedAt: new Date(session.created * 1000),
-    idempotencyKey: `stripe:checkout:${session.id}`,
+    idempotencyKey,
     metadata: { sessionId: session.id, priceId: product.priceId },
   })
 }

@@ -5,22 +5,22 @@ import {
   type TranscriptionModel,
   type TranscriptionResult,
 } from "ai"
-import { AUDIO_OVERHEAD_RATE } from "@/features/billing/constants"
+import {
+  AUDIO_OVERHEAD_RATE,
+  ESTIMATE_OVERBOOKING_FACTOR,
+} from "@/features/billing/constants"
+import { usdToMicrocredits } from "@/features/billing/credits"
 import { billingService, type BillingService } from "@/features/billing/service"
 import type {
   Billable,
   BillableContext,
   BillableResult,
-  Credits,
+  Microcredits,
 } from "@/features/billing/types"
 import {
   withBilling,
   type WithBillingCallContext,
 } from "@/features/billing/wrapper"
-import {
-  providerCostToActualCredits,
-  providerCostToCredits,
-} from "@/features/media-engine/generators/cost-utils"
 import { BadRequest, InternalServerError } from "@/features/error"
 import { simpleHash } from "@/utils/simple-hash"
 import { gatewayCost } from "./call"
@@ -102,19 +102,20 @@ export function calculateWhisperCostUsd(durationSeconds: number): number {
   return billableSeconds * WHISPER_COST_PER_SECOND_USD
 }
 
-export function estimateWhisperCredits(durationSeconds: number): Credits {
+export function estimateWhisperCredits(durationSeconds: number): Microcredits {
   const costUsd = calculateWhisperCostUsd(Math.max(durationSeconds, 1))
-  return providerCostToCredits(costUsd, {
+  return usdToMicrocredits(costUsd, {
     overheadRate: AUDIO_OVERHEAD_RATE,
+    holdFactor: ESTIMATE_OVERBOOKING_FACTOR,
   })
 }
 
-export function actualWhisperCredits(providerCostUsd: number): Credits {
+export function actualWhisperCredits(providerCostUsd: number): Microcredits {
   const safeCost =
     Number.isFinite(providerCostUsd) && providerCostUsd > 0
       ? providerCostUsd
       : WHISPER_COST_PER_SECOND_USD
-  return providerCostToActualCredits(safeCost, {
+  return usdToMicrocredits(safeCost, {
     overheadRate: AUDIO_OVERHEAD_RATE,
   })
 }
@@ -174,7 +175,7 @@ export function createWhisperTranscriptionBillable(
     timeoutMs: DEFAULT_TRANSCRIPTION_TIMEOUT_MS,
     ttlMs: DEFAULT_TRANSCRIPTION_TTL_MS,
 
-    estimateCost(input: TranscribeInput): Credits {
+    estimateCost(input: TranscribeInput): Microcredits {
       return estimateWhisperCredits(input.estimatedDurationSeconds)
     },
 

@@ -95,6 +95,7 @@ function callInput(
     tools: request.tools,
     outputSchema: request.outputSchema,
     maxOutputTokens: request.maxOutputTokens,
+    temperature: request.temperature,
     reasoningEffort: request.reasoningEffort,
     reasoningSummary: request.reasoningSummary,
     gatewayModels: request.gatewayModels,

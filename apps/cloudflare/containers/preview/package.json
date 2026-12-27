@@ -1,0 +1,19 @@
+{
+  "name": "@sohizi/hf-preview-container",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "puppeteer-core": "25.19.0",
+    "sharp": "0.34.5"
+  },
+  "devDependencies": {
+    "@hyperframes/core": "0.10.75",
+    "gsap": "3.12.7",
+    "hyperframes": "0.10.75",
+    "three": "0.160.0"
+  }
+}

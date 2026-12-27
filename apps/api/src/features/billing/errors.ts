@@ -1,4 +1,5 @@
 import { BadRequest } from "@/features/error"
+import { microcreditsToCredits } from "./credits"
 
 abstract class BillingError extends Error {
   abstract readonly status: number
@@ -18,11 +19,12 @@ export class InsufficientCreditsError extends BillingError {
   readonly status = 402
   constructor(
     public readonly organizationId: string,
+    /** In microcredits, like `available`. */
     public readonly requested: bigint,
     public readonly available: bigint,
   ) {
     super(
-      `Insufficient credits for organization ${organizationId}: requested ${requested}, available ${available}`,
+      `Insufficient credits for organization ${organizationId}: requested ${microcreditsToCredits(requested)}, available ${microcreditsToCredits(available)}`,
     )
   }
 }

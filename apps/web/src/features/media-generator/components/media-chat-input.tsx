@@ -1,3 +1,4 @@
+import { formatCreditCost } from "@sohizi/account"
 import { Button } from "@sohizi/ui/button"
 import { IconSparklesFilled } from "@tabler/icons-react"
 import { useMediaGeneratorStore } from "../store/media-generator-store"
@@ -68,7 +69,8 @@ export function MediaChatInput({
             {isPending ? "Pending…" : "Generate"}
             {credits != null ? (
               <span className="tabular-nums opacity-80">
-                &bull; {credits} {credits === 1 ? "credit" : "credits"}
+                &bull; {formatCreditCost(credits)}{" "}
+                {credits === 1 ? "credit" : "credits"}
               </span>
             ) : null}
           </Button>
