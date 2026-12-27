@@ -1,71 +1,9 @@
 import { Badge } from "@sohizi/ui/badge"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@sohizi/ui/tooltip"
 import { CircleHelp } from "lucide-react"
+import { formatCredits, formatDate } from "@sohizi/account"
+import type { BillingSummary } from "@sohizi/account"
 import type { ReactNode } from "react"
-
-export type BillingSummary = {
-  organizationId: string
-  canManage: boolean
-  plan: null | {
-    id: string | null
-    name: string | null
-    status: string
-    allowance: string | null
-    periodEnd: string | null
-    cancelAtPeriodEnd: boolean
-    pendingProductId: string | null
-  }
-  balance: string
-  includedBalance: string
-  purchasedBalance: string
-  includedExpiresAt: string | null
-  purchasedExpiresAt: string | null
-}
-
-export async function billingRequest<T>(
-  path: string,
-  body?: object,
-): Promise<T> {
-  const response = await fetch(`/api/billing/${path}`, {
-    method: body ? "POST" : "GET",
-    credentials: "include",
-    headers: body ? { "Content-Type": "application/json" } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-  })
-  if (!response.ok) {
-    const error = (await response.json().catch(() => null)) as {
-      message?: string
-      error?: string
-    } | null
-    throw new Error(error?.message ?? error?.error ?? "Billing request failed")
-  }
-  return response.json() as Promise<T>
-}
-
-const MONTH_NAMES = [
-  "Jan.",
-  "Feb.",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "Aug.",
-  "Sept.",
-  "Oct.",
-  "Nov.",
-  "Dec.",
-] as const
-
-export const formatCredits = (amount: string | number) =>
-  Number(amount).toLocaleString()
-
-export const formatDate = (value: string | null) => {
-  if (!value) return "—"
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return "—"
-  return `${MONTH_NAMES[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`
-}
 
 export function BillingCreditsSummary({
   summary,

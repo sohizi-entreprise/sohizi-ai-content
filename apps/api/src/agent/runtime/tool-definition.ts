@@ -1,25 +1,27 @@
 import { z, toJSONSchema } from "zod"
 import {
   AgenticToolChunk,
-  OperationChunk,
   streamEvents,
   ToolCall,
   ToolResultComplete,
-  VideoEditorChangeChunk,
+  ToolResultImage,
+  type AgentChunk,
+  type DefaultCustomChunk,
 } from "./llm-response"
-import type { AgentChunk } from "./types"
 import { FilePendingOperation, VideoEditorChange } from "@/type"
 import { Tool, ToolSet } from "ai"
 import { AgentStateManager } from "./state-manager"
 import { getErrorMessage } from "@/utils/get-error-message"
 import type { ActionClassification } from "./loop-detector"
 
-export type DefaultCustomChunk = OperationChunk | VideoEditorChangeChunk
+export type { AgentChunk, DefaultCustomChunk }
 
 export type ToolResult<TCustomChunk = DefaultCustomChunk> = {
   success: boolean
   output: string
   metadata?: Record<string, unknown>
+  /** Only shown by agents whose model and loop support images. */
+  images?: ToolResultImage[]
   events?: TCustomChunk[]
   operation?: FilePendingOperation[]
   videoEditorChanges?: VideoEditorChange[]
@@ -196,6 +198,7 @@ export class BaseTool<
         cost: 0,
       },
       metadata: result.metadata,
+      ...(result.images ? { images: result.images } : {}),
     }
   }
 }

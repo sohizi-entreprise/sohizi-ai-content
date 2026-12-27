@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react"
+import { useState } from "react"
 import { Button } from "@sohizi/ui/button"
 import { Badge } from "@sohizi/ui/badge"
 import { Card, CardContent } from "@sohizi/ui/card"
@@ -15,51 +15,20 @@ import {
 } from "@sohizi/ui/dialog"
 import { IconCoins } from "@tabler/icons-react"
 import {
-  BillingCreditsSummary,
-  billingRequest,
+  CREDIT_STEP,
+  comparePlan,
   formatCredits,
   formatDate,
-} from "./billing-summary"
-import type { BillingSummary } from "./billing-summary"
+  formatPrice,
+  listPacks,
+  listPlans,
+  packSelection,
+  packSliderBounds,
+  useBilling,
+} from "@sohizi/account"
+import { BillingCreditsSummary } from "./billing-summary"
+import type { CatalogProduct } from "@sohizi/account"
 import { cn } from "@/lib/utils"
-import { useSession } from "@/lib/auth-client"
-
-const CREDIT_STEP = 50
-const CREDIT_SLIDER_MAX = 50_000
-
-type CatalogProduct = {
-  id: string
-  name: string
-  description: string | null
-  kind: "plan" | "pack"
-  credits: number | null
-  planTier: number | null
-  priceAmount: number | null
-  currency: string | null
-  unitAmount: number | null
-  minimumUnits: number | null
-  maximumUnits: number | null
-}
-
-type Summary = BillingSummary
-
-const formatPrice = (amount: number, currency: string) =>
-  new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency,
-    currencyDisplay: "narrowSymbol",
-    minimumFractionDigits: amount % 100 === 0 ? 0 : 2,
-  }).format(amount / 100)
-
-function packSliderBounds(product: CatalogProduct) {
-  const minimum = product.minimumUnits ?? 1
-  const min = Math.ceil(minimum / CREDIT_STEP) * CREDIT_STEP
-  const cap = Math.min(
-    CREDIT_SLIDER_MAX,
-    product.maximumUnits ?? CREDIT_SLIDER_MAX,
-  )
-  return { min, max: Math.max(min, cap) }
-}
 
 function PaygPackCard({
   product,
@@ -72,16 +41,11 @@ function PaygPackCard({
   canBuy: boolean
   onBuy: (units: number) => void
 }) {
-  const { min, max } = packSliderBounds(product)
+  const { min } = packSliderBounds(product)
   const [units, setUnits] = useState(String(min))
+  const { max, requested, valid, selected } = packSelection(product, units)
   const currency = product.currency ?? "usd"
   const unitAmount = product.unitAmount ?? 0
-  const requested = Number(units)
-  const valid =
-    Number.isSafeInteger(requested) &&
-    requested >= (product.minimumUnits ?? 1) &&
-    requested <= max
-  const selected = Math.min(max, Math.max(min, requested || min))
 
   return (
     <Card className="border-none bg-white/5! transition-colors">
@@ -147,81 +111,23 @@ function PaygPackCard({
 }
 
 export function AccountBillingPage() {
-  const { data: session } = useSession()
-  const organizationId = session?.session.activeOrganizationId
-  const [summary, setSummary] = useState<Summary | null>(null)
-  const [products, setProducts] = useState<Array<CatalogProduct>>([])
-  const [loading, setLoading] = useState(true)
-  const [pending, setPending] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+  const {
+    organizationId,
+    summary,
+    products,
+    loading,
+    pending,
+    error,
+    notice,
+    choosePlan,
+    buyPack,
+    openPortal,
+    cancelPlan,
+    resumePlan,
+  } = useBilling({ app: "web" })
   const [downgradeProduct, setDowngradeProduct] =
     useState<CatalogProduct | null>(null)
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false)
-
-  const load = useCallback(async () => {
-    if (!organizationId) return
-    setLoading(true)
-    try {
-      const [nextSummary, nextCatalog] = await Promise.all([
-        billingRequest<Summary>("summary"),
-        billingRequest<{ products: Array<CatalogProduct> }>("catalog"),
-      ])
-      setSummary(nextSummary)
-      setProducts(nextCatalog.products)
-      setError(null)
-    } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "Billing is unavailable",
-      )
-    } finally {
-      setLoading(false)
-    }
-  }, [organizationId])
-
-  useEffect(() => {
-    void load()
-  }, [load])
-
-  useEffect(() => {
-    if (
-      !organizationId ||
-      !new URLSearchParams(window.location.search).has("checkout")
-    )
-      return
-    setNotice(
-      "Payment successful. Your credits are being updated and may take a few seconds to appear.",
-    )
-    void billingRequest("reconcile", {})
-      .then(load)
-      .catch(() => undefined)
-    const timer = window.setTimeout(() => {
-      void load()
-    }, 5000)
-    return () => window.clearTimeout(timer)
-  }, [organizationId, load])
-
-  const perform = async (key: string, path: string, body: object = {}) => {
-    setPending(key)
-    setError(null)
-    try {
-      const result = await billingRequest<{ url?: string }>(path, body)
-      if (result.url) {
-        window.location.assign(result.url)
-        return
-      }
-      setNotice(
-        "Your change was submitted successfully. Your billing details may take a few seconds to update.",
-      )
-      await load()
-    } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "Billing request failed",
-      )
-    } finally {
-      setPending(null)
-    }
-  }
 
   if (!organizationId)
     return (
@@ -262,7 +168,7 @@ export function AccountBillingPage() {
                     <Button
                       variant="outline"
                       disabled={!!pending || !summary.plan}
-                      onClick={() => void perform("portal", "portal")}
+                      onClick={() => void openPortal()}
                       className="cursor-pointer rounded-full border-white/20! transition-transform duration-200 hover:scale-105"
                     >
                       <Wallet className="size-4" />
@@ -281,7 +187,7 @@ export function AccountBillingPage() {
                   {summary.plan.cancelAtPeriodEnd ? (
                     <Button
                       disabled={!!pending}
-                      onClick={() => void perform("resume", "resume")}
+                      onClick={() => void resumePlan()}
                       className="cursor-pointer rounded-full transition-transform duration-200 hover:scale-105"
                     >
                       Resume subscription
@@ -311,125 +217,94 @@ export function AccountBillingPage() {
           after payment. Downgrades take effect at the next renewal.
         </p>
         <div className="grid gap-4 md:grid-cols-3">
-          {products
-            .filter(
-              (product) =>
-                product.kind === "plan" &&
-                product.priceAmount != null &&
-                product.currency != null &&
-                product.credits != null,
-            )
-            .sort(
-              (a, b) =>
-                (a.planTier ?? Number.MAX_SAFE_INTEGER) -
-                (b.planTier ?? Number.MAX_SAFE_INTEGER),
-            )
-            .map((product) => {
-              const currentTier = products.find(
-                (candidate) => candidate.id === summary?.plan?.id,
-              )?.planTier
-              const isCurrent = summary?.plan?.id === product.id
-              const isUpgrade =
-                summary?.plan &&
-                currentTier != null &&
-                product.planTier != null &&
-                product.planTier > currentTier
-              const isDowngrade =
-                summary?.plan &&
-                currentTier != null &&
-                product.planTier != null &&
-                product.planTier < currentTier
-              return (
-                <Card
-                  key={product.id}
-                  className={cn(
-                    "relative transition-colors border border-white/10!",
-                    isCurrent ? "bg-white/5!" : "bg-primary/10",
-                  )}
-                >
-                  {isCurrent ? (
-                    <Badge className="absolute right-4 top-4 gap-1 rounded-full">
-                      <CheckCircle2 className="size-3" />
-                      Current
-                    </Badge>
+          {listPlans(products).map((product) => {
+            const { isCurrent, isUpgrade, isDowngrade, isSameTier } =
+              comparePlan(product, products, summary)
+            return (
+              <Card
+                key={product.id}
+                className={cn(
+                  "relative transition-colors border border-white/10!",
+                  isCurrent ? "bg-white/5!" : "bg-primary/10",
+                )}
+              >
+                {isCurrent ? (
+                  <Badge className="absolute right-4 top-4 gap-1 rounded-full">
+                    <CheckCircle2 className="size-3" />
+                    Current
+                  </Badge>
+                ) : null}
+                <CardContent className="space-y-4">
+                  <div className="space-y-1">
+                    <h3 className="font-semibold tracking-tight">
+                      {product.name}
+                    </h3>
+                    {product.description ? (
+                      <p className="text-sm text-muted-foreground">
+                        {product.description}
+                      </p>
+                    ) : null}
+                  </div>
+                  <p className="flex items-baseline gap-1">
+                    <span className="text-3xl font-semibold tracking-tight">
+                      {formatPrice(product.priceAmount!, product.currency!)}
+                    </span>
+                    <span className="text-sm font-normal text-muted-foreground">
+                      / month
+                    </span>
+                  </p>
+                  <p className="flex items-center gap-1.5 text-sm font-medium text-primary">
+                    <IconCoins className="size-4" />
+                    {formatCredits(product.credits!)} credits each month
+                  </p>
+                  {isUpgrade ? (
+                    <p className="text-xs leading-5 text-muted-foreground">
+                      The full new plan price is billed now. Add{" "}
+                      {formatCredits(product.credits!)} credits and reset
+                      renewal after payment. Your final total is calculated at
+                      checkout.
+                    </p>
+                  ) : isDowngrade ? (
+                    <p className="text-xs leading-5 text-muted-foreground">
+                      Starts at your next renewal.
+                    </p>
                   ) : null}
-                  <CardContent className="space-y-4">
-                    <div className="space-y-1">
-                      <h3 className="font-semibold tracking-tight">
-                        {product.name}
-                      </h3>
-                      {product.description ? (
-                        <p className="text-sm text-muted-foreground">
-                          {product.description}
-                        </p>
-                      ) : null}
-                    </div>
-                    <p className="flex items-baseline gap-1">
-                      <span className="text-3xl font-semibold tracking-tight">
-                        {formatPrice(product.priceAmount!, product.currency!)}
-                      </span>
-                      <span className="text-sm font-normal text-muted-foreground">
-                        / month
-                      </span>
-                    </p>
-                    <p className="flex items-center gap-1.5 text-sm font-medium text-primary">
-                      <IconCoins className="size-4" />
-                      {formatCredits(product.credits!)} credits each month
-                    </p>
-                    {isUpgrade ? (
-                      <p className="text-xs leading-5 text-muted-foreground">
-                        The full new plan price is billed now. Add{" "}
-                        {formatCredits(product.credits!)} credits and reset
-                        renewal after payment. Your final total is calculated at
-                        checkout.
-                      </p>
-                    ) : isDowngrade ? (
-                      <p className="text-xs leading-5 text-muted-foreground">
-                        Starts at your next renewal.
-                      </p>
-                    ) : null}
-                    {summary?.canManage ? (
-                      <Button
-                        className={cn(
-                          "w-full cursor-pointer rounded-full transition-transform duration-200 hover:scale-105",
-                          isCurrent && "border-white/20!",
-                        )}
-                        variant={isCurrent ? "outline" : "default"}
-                        disabled={
-                          !!pending ||
-                          !!summary.plan?.pendingProductId ||
-                          isCurrent ||
-                          (!!summary.plan && currentTier === product.planTier)
+                  {summary?.canManage ? (
+                    <Button
+                      className={cn(
+                        "w-full cursor-pointer rounded-full transition-transform duration-200 hover:scale-105",
+                        isCurrent && "border-white/20!",
+                      )}
+                      variant={isCurrent ? "outline" : "default"}
+                      disabled={
+                        !!pending ||
+                        !!summary.plan?.pendingProductId ||
+                        isCurrent ||
+                        isSameTier
+                      }
+                      onClick={() => {
+                        if (isDowngrade) {
+                          setDowngradeProduct(product)
+                          return
                         }
-                        onClick={() => {
-                          if (isDowngrade) {
-                            setDowngradeProduct(product)
-                            return
-                          }
-                          void perform(
-                            product.id,
-                            summary.plan ? "change-plan" : "checkout",
-                            summary.plan
-                              ? { productId: product.id }
-                              : { productId: product.id, kind: "plan" },
-                          )
-                        }}
-                      >
-                        {isCurrent
-                          ? "Current plan"
-                          : summary.plan
-                            ? isUpgrade
-                              ? "Upgrade now"
-                              : isDowngrade
-                                ? "Schedule downgrade"
-                                : "Change plan"
-                            : "Subscribe"}
-                      </Button>
-                    ) : null}
-                  </CardContent>
-                </Card>
-              )
-            })}
+                        void choosePlan(product.id)
+                      }}
+                    >
+                      {isCurrent
+                        ? "Current plan"
+                        : summary.plan
+                          ? isUpgrade
+                            ? "Upgrade now"
+                            : isDowngrade
+                              ? "Schedule downgrade"
+                              : "Change plan"
+                          : "Subscribe"}
+                    </Button>
+                  ) : null}
+                </CardContent>
+              </Card>
+            )
+          })}
         </div>
       </section>
 
@@ -444,28 +319,15 @@ export function AccountBillingPage() {
           credits to 12 months from the purchase date.
         </p>
         <div>
-          {products
-            .filter(
-              (product) =>
-                product.kind === "pack" &&
-                product.unitAmount != null &&
-                product.currency != null,
-            )
-            .map((product) => (
-              <PaygPackCard
-                key={product.id}
-                product={product}
-                pending={!!pending || !summary?.plan}
-                canBuy={!!summary?.canManage}
-                onBuy={(units) =>
-                  void perform(product.id, "checkout", {
-                    productId: product.id,
-                    kind: "pack",
-                    units,
-                  })
-                }
-              />
-            ))}
+          {listPacks(products).map((product) => (
+            <PaygPackCard
+              key={product.id}
+              product={product}
+              pending={!!pending || !summary?.plan}
+              canBuy={!!summary?.canManage}
+              onBuy={(units) => void buyPack(product.id, units)}
+            />
+          ))}
         </div>
       </section>
 
@@ -526,7 +388,7 @@ export function AccountBillingPage() {
                 if (!downgradeProduct) return
                 const productId = downgradeProduct.id
                 setDowngradeProduct(null)
-                void perform(productId, "change-plan", { productId })
+                void choosePlan(productId)
               }}
             >
               Confirm downgrade
@@ -576,7 +438,7 @@ export function AccountBillingPage() {
               variant="destructive"
               onClick={() => {
                 setCancelDialogOpen(false)
-                void perform("cancel", "cancel")
+                void cancelPlan()
               }}
             >
               Confirm cancellation

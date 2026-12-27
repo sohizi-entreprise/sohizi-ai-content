@@ -1,6 +1,4 @@
-import { captureAnalyticsEvent } from "@sohizi/analytics/browser"
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
-import { useEffect, useRef, useState } from "react"
 import { Badge } from "@sohizi/ui/badge"
 import { Button } from "@sohizi/ui/button"
 import { Spinner } from "@sohizi/ui/spinner"
@@ -15,237 +13,57 @@ import {
   CardTitle,
 } from "@sohizi/ui/card"
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@sohizi/ui/input-otp"
-import { emailOtp, signIn, signUp } from "@/lib/auth-client"
+import { useSignUp } from "@sohizi/account"
 import { getPublicEnv } from "@/lib/public-env"
 import { logBrowserSentryWarning } from "@/lib/sentry-client"
-
-export const PENDING_PROMO_STORAGE_KEY = "sohizi_pending_promo_code"
 
 export const Route = createFileRoute("/sign-up")({
   component: SignUpPage,
 })
 
-type PromoInfo = {
-  code: string
-  credits: number
-  description: string
-}
-
 function SignUpPage() {
-  const [acceptingUsers, setAcceptingUsers] = useState(false)
-  const [gateError, setGateError] = useState(false)
-  const [promoInfo, setPromoInfo] = useState<PromoInfo | null>(null)
-  const [promoError, setPromoError] = useState<string | null>(null)
-
-  const checkLaunchGate = async () => {
-    setGateError(false)
-    try {
-      const searchParams = new URLSearchParams(window.location.search)
-      const promoCode = searchParams.get("promo")?.trim() || null
-
-      if (promoCode) {
-        const promoRes = await fetch(
-          `/api/promo-links/${encodeURIComponent(promoCode)}`,
-          { credentials: "include" },
-        )
-        if (promoRes.ok) {
-          const data = (await promoRes.json()) as PromoInfo
-          setPromoInfo(data)
-          setPromoError(null)
-          sessionStorage.setItem(PENDING_PROMO_STORAGE_KEY, data.code)
-          setAcceptingUsers(true)
-          return
-        }
-        sessionStorage.removeItem(PENDING_PROMO_STORAGE_KEY)
-        setPromoInfo(null)
-        setPromoError("This promo link is invalid or has expired.")
-        logBrowserSentryWarning("Invalid or expired promo link on sign-up", {
-          feature: "promo_links",
-          promo_code: promoCode,
-          status: promoRes.status,
-        })
-      }
-
-      const response = await fetch("/api/feature-flags/ACCEPT_USERS")
-      if (!response.ok) throw new Error("Unable to check launch status")
-      const result = (await response.json()) as { enable: boolean }
-      if (result.enable === true) {
-        setAcceptingUsers(true)
-      } else {
-        window.location.replace(
-          `${getPublicEnv().siteUrl.replace(/\/$/, "")}/?waitlist=1`,
-        )
-      }
-    } catch {
-      setGateError(true)
-    }
-  }
-
-  useEffect(() => {
-    void checkLaunchGate()
-  }, [])
-
   const navigate = useNavigate()
-  const [name, setName] = useState("")
-  const [email, setEmail] = useState("")
-  const [password, setPassword] = useState("")
-  const [confirmPassword, setConfirmPassword] = useState("")
-  const [otp, setOtp] = useState("")
-  const [error, setError] = useState("")
-  const [loading, setLoading] = useState(false)
-  const [step, setStep] = useState<"form" | "otp">("form")
-  const [resending, setResending] = useState(false)
-  const [resent, setResent] = useState(false)
-  const otpSubmittingRef = useRef(false)
+  const {
+    gate,
+    checkGate,
+    promoInfo,
+    promoError,
+    step,
+    name,
+    setName,
+    email,
+    setEmail,
+    password,
+    setPassword,
+    confirmPassword,
+    setConfirmPassword,
+    passwordsMismatch,
+    otp,
+    setOtp,
+    error,
+    loading,
+    resending,
+    resent,
+    submitEmailSignUp,
+    verifyCode,
+    resendCode,
+    signUpWithGoogle,
+  } = useSignUp({
+    onSignedIn: () => void navigate({ to: "/" }),
+    onWaitlist: () =>
+      window.location.replace(
+        `${getPublicEnv().siteUrl.replace(/\/$/, "")}/?waitlist=1`,
+      ),
+    onWarning: logBrowserSentryWarning,
+  })
 
-  const promoRequestOptions = promoInfo
-    ? {
-        headers: {
-          "x-promo-code": promoInfo.code,
-        },
-      }
-    : undefined
-
-  const handleEmailSignUp = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setError("")
-
-    if (password !== confirmPassword) {
-      setError("Passwords do not match.")
-      return
-    }
-
-    setLoading(true)
-
-    captureAnalyticsEvent("signup_started", { method: "email" })
-    const { error: signUpError } = await signUp.email(
-      {
-        name,
-        email,
-        password,
-      },
-      promoRequestOptions,
-    )
-
-    if (signUpError) {
-      logBrowserSentryWarning("Email sign-up failed", {
-        feature: "auth",
-        error_code: signUpError.code ?? "unknown",
-        has_promo: Boolean(promoInfo),
-      })
-      setError(signUpError.message || "Failed to create account")
-      setLoading(false)
-      return
-    }
-
-    setStep("otp")
-    setLoading(false)
-  }
-
-  const handleVerifyOtp = async (codeToVerify = otp) => {
-    if (codeToVerify.length !== 6 || otpSubmittingRef.current) return
-    otpSubmittingRef.current = true
-    setError("")
-    setLoading(true)
-
-    try {
-      const { error: verifyError } = await emailOtp.verifyEmail(
-        { email, otp: codeToVerify },
-        promoRequestOptions,
-      )
-
-      if (verifyError) {
-        logBrowserSentryWarning("Sign-up OTP verification failed", {
-          feature: "auth",
-          error_code: verifyError.code ?? "unknown",
-          has_promo: Boolean(promoInfo),
-        })
-        setError(verifyError.message || "Invalid code. Please try again.")
-        return
-      }
-
-      const { error: signInError } = await signIn.email(
-        { email, password },
-        promoRequestOptions,
-      )
-
-      if (signInError) {
-        logBrowserSentryWarning("Sign-in after email verification failed", {
-          feature: "auth",
-          error_code: signInError.code ?? "unknown",
-          has_promo: Boolean(promoInfo),
-        })
-        setError(
-          signInError.message ||
-            "Your email is verified, but we couldn't sign you in with that password. If you originally joined with Google, click 'Continue with Google' or reset your password on the Sign In page.",
-        )
-        return
-      }
-
-      if (promoInfo) {
-        await fetch(
-          `/api/promo-links/${encodeURIComponent(promoInfo.code)}/claim`,
-          {
-            method: "POST",
-            credentials: "include",
-          },
-        ).catch(() => undefined)
-      }
-
-      captureAnalyticsEvent("signup_completed", { method: "email" })
-      navigate({ to: "/" })
-    } finally {
-      otpSubmittingRef.current = false
-      setLoading(false)
-    }
-  }
-
-  const handleResend = async () => {
-    setResending(true)
-    setResent(false)
-    setError("")
-
-    const { error: resendError } = await emailOtp.sendVerificationOtp({
-      email,
-      type: "email-verification",
-    })
-
-    if (resendError) {
-      logBrowserSentryWarning("Resend sign-up verification OTP failed", {
-        feature: "auth",
-        error_code: resendError.code ?? "unknown",
-      })
-      setError(resendError.message || "Failed to resend code.")
-    } else {
-      setResent(true)
-    }
-
-    setResending(false)
-  }
-
-  const handleGoogleSignUp = async () => {
-    captureAnalyticsEvent("signup_started", { method: "google" })
-    sessionStorage.setItem("sohizi_google_signup_pending", "1")
-    if (promoInfo) {
-      sessionStorage.setItem(PENDING_PROMO_STORAGE_KEY, promoInfo.code)
-    }
-    await signIn.social(
-      {
-        provider: "google",
-        callbackURL: window.location.origin + "/",
-        errorCallbackURL: window.location.origin + "/auth-error",
-      },
-      promoRequestOptions,
-    )
-  }
-
-  if (!acceptingUsers) {
+  if (gate !== "open") {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background px-4">
-        {gateError ? (
+        {gate === "error" ? (
           <div className="space-y-3 text-center">
             <p>We couldn’t check launch status. Please try again.</p>
-            <Button onClick={() => void checkLaunchGate()}>Retry</Button>
+            <Button onClick={() => void checkGate()}>Retry</Button>
           </div>
         ) : (
           <p>Checking launch status…</p>
@@ -290,7 +108,7 @@ function SignUpPage() {
               <Button
                 variant="outline"
                 className="w-full"
-                onClick={handleGoogleSignUp}
+                onClick={signUpWithGoogle}
               >
                 <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24">
                   <path
@@ -324,7 +142,7 @@ function SignUpPage() {
                 </div>
               </div>
 
-              <form onSubmit={handleEmailSignUp} className="space-y-4">
+              <form onSubmit={submitEmailSignUp} className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="name">Name</Label>
                   <Input
@@ -361,16 +179,7 @@ function SignUpPage() {
                     autoComplete="new-password"
                     placeholder="••••••••"
                     value={password}
-                    onChange={(e) => {
-                      const next = e.target.value
-                      setPassword(next)
-                      if (
-                        error === "Passwords do not match." &&
-                        next === confirmPassword
-                      ) {
-                        setError("")
-                      }
-                    }}
+                    onChange={(e) => setPassword(e.target.value)}
                     required
                     minLength={8}
                   />
@@ -384,19 +193,8 @@ function SignUpPage() {
                     autoComplete="new-password"
                     placeholder="••••••••"
                     value={confirmPassword}
-                    onChange={(e) => {
-                      const next = e.target.value
-                      setConfirmPassword(next)
-                      if (
-                        error === "Passwords do not match." &&
-                        password === next
-                      ) {
-                        setError("")
-                      }
-                    }}
-                    aria-invalid={
-                      error === "Passwords do not match." ? true : undefined
-                    }
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    aria-invalid={passwordsMismatch || undefined}
                     aria-describedby={error ? "sign-up-form-error" : undefined}
                     required
                     minLength={8}
@@ -426,7 +224,7 @@ function SignUpPage() {
                   maxLength={6}
                   value={otp}
                   onChange={setOtp}
-                  onComplete={(code) => void handleVerifyOtp(code)}
+                  onComplete={(code) => void verifyCode(code)}
                 >
                   <InputOTPGroup>
                     <InputOTPSlot index={0} />
@@ -456,7 +254,7 @@ function SignUpPage() {
 
               <Button
                 className="w-full"
-                onClick={() => void handleVerifyOtp(otp)}
+                onClick={() => void verifyCode()}
                 disabled={otp.length !== 6 || loading}
               >
                 {loading && <Spinner />}
@@ -467,7 +265,7 @@ function SignUpPage() {
                 <Button
                   variant="link"
                   className="text-sm"
-                  onClick={handleResend}
+                  onClick={resendCode}
                   disabled={resending}
                 >
                   {resending ? "Sending..." : "Didn't receive a code? Resend"}

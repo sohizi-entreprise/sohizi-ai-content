@@ -16,13 +16,15 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true,
-    "baseUrl": ".",
-    "ignoreDeprecations": "6.0",
     "paths": {
       "@/*": ["./src/*"],
-      "@sohizi/ui/*": ["../../packages/ui/src/*"],
-      "@sohizi/ui/utils": ["../../packages/ui/src/lib/utils.ts"],
-      "@sohizi/ui/styles.css": ["../../packages/ui/src/styles.css"]
+      "@sohizi/ui/*": ["./../../packages/ui/src/*"],
+      "@sohizi/ui/utils": ["./../../packages/ui/src/lib/utils.ts"],
+      "@sohizi/ui/styles.css": ["./../../packages/ui/src/styles.css"],
+      "@sohizi/ui-v2": ["./../../packages/ui-v2/src/index.ts"],
+      "@sohizi/ui-v2/*": ["./../../packages/ui-v2/src/*"],
+      "@sohizi/ui-v2/utils": ["./../../packages/ui-v2/src/lib/utils.ts"],
+      "@sohizi/ui-v2/styles.css": ["./../../packages/ui-v2/src/styles.css"]
     }
   }
 }

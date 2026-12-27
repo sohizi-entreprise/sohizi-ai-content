@@ -6,7 +6,11 @@ import * as repo from "./repo"
 import * as storage from "./storage"
 import { v4 as uuidv4 } from "uuid"
 import { Asset } from "@/db/schema"
-import { billingService, safeRefund } from "@/features/billing"
+import {
+  billingService,
+  safeRefund,
+  usdToMicrocredits,
+} from "@/features/billing"
 import { isMediaError } from "./errors"
 import {
   finalizeGenerationRequest,
@@ -17,7 +21,6 @@ import type { GenerationRequestAsset } from "@/type"
 import { estimateCatalogMediaCostUsd, mediaOverheadRate } from "./catalog-cost"
 import { extractOutputUrls } from "./providers/utils"
 import type { SubmitPayload } from "./providers/type"
-import { providerCostToActualCredits } from "./generators/cost-utils"
 import { getErrorMessage } from "@/utils/get-error-message"
 import {
   pollMediaRequest,
@@ -317,7 +320,7 @@ export const handleMediaGeneration = inngest.createFunction(
           (await estimateCatalogMediaCostUsd(model, requestPayload))
         return billingService.settle({
           reservationId,
-          actualCredits: providerCostToActualCredits(actualCostUsd, {
+          actualCredits: usdToMicrocredits(actualCostUsd, {
             overheadRate,
           }),
           providerCostUsd,

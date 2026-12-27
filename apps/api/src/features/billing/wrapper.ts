@@ -13,7 +13,6 @@ import type {
   BillableResult,
   BillableStream,
   BillableStreamSettlement,
-  Credits,
 } from "./types"
 import { BillingService } from "./service"
 import { BillableConfigError, BillingTimeoutError } from "./errors"
@@ -108,7 +107,7 @@ export function withBilling<TInput, TOutput>(
     input: TInput,
     ctx: WithBillingCallContext,
   ): Promise<TOutput> {
-    const estimatedCredits = BigInt(await billable.estimateCost(input))
+    const estimatedCredits = await billable.estimateCost(input)
     const idempotencyKey = billable.idempotencyKey(input, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -172,7 +171,7 @@ export function withBilling<TInput, TOutput>(
         : undefined
     await billing.settle({
       reservationId: reservation.id,
-      actualCredits: BigInt(result.actualCredits),
+      actualCredits: result.actualCredits,
       providerCostUsd: result.providerCostUsd,
       metadata: settleMetadata,
     })
@@ -198,7 +197,7 @@ export function withBillingAsync<TInput, TJobHandle>(
     input: TInput,
     ctx: WithBillingCallContext,
   ): Promise<AsyncReservationHandle<TJobHandle>> {
-    const estimatedCredits = BigInt(await billable.estimateCost(input))
+    const estimatedCredits = await billable.estimateCost(input)
     const idempotencyKey = billable.idempotencyKey(input, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -286,7 +285,7 @@ export function withBillingStream<TInput, TChunk>(
     input: TInput,
     ctx: WithBillingCallContext,
   ): AsyncGenerator<TChunk, void, unknown> {
-    const estimatedCredits = BigInt(await billable.estimateCost(input))
+    const estimatedCredits = await billable.estimateCost(input)
     const idempotencyKey = billable.idempotencyKey(input, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -334,7 +333,7 @@ export function withBillingStream<TInput, TChunk>(
               : undefined
           await billing.settle({
             reservationId: reservation.id,
-            actualCredits: BigInt(settlement.actualCredits),
+            actualCredits: settlement.actualCredits,
             providerCostUsd: settlement.providerCostUsd,
             metadata: settleMetadata,
           })
@@ -382,5 +381,3 @@ export async function safeRefund(
     )
   }
 }
-
-export type { Credits }

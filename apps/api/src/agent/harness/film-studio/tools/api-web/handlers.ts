@@ -1,4 +1,9 @@
-import { billingService, withBilling, type Billable } from "@/features/billing"
+import {
+  billingService,
+  usdToMicrocredits,
+  withBilling,
+  type Billable,
+} from "@/features/billing"
 import { classifyWebError } from "@/features/capacity/classify"
 import { runWithCapacity } from "@/features/capacity/router"
 import { tavilyExtract, tavilySearch } from "@/lib/tavily-client"
@@ -7,8 +12,9 @@ import type { ToolExecutionOptions, ToolResult } from "../tool-definition"
 import { failure, success } from "../utils"
 import type { ApiWebRequest } from "./schema"
 
-/** $0.009 at the $0.003 wallet rate. Covers one Tavily basic search or a full extract. */
-const WEB_TOOL_CREDITS = 3n
+/** Covers one Tavily basic search or a full extract, overhead included. */
+const WEB_TOOL_COST_USD = 0.009
+const WEB_TOOL_CHARGE = usdToMicrocredits(WEB_TOOL_COST_USD)
 const WEB_TOOL_TIMEOUT_MS = 60_000
 
 type BilledWebCall = {
@@ -27,12 +33,12 @@ function createWebToolBillable(
   return {
     operation,
     timeoutMs: WEB_TOOL_TIMEOUT_MS,
-    estimateCost: () => WEB_TOOL_CREDITS,
+    estimateCost: () => WEB_TOOL_CHARGE,
     async execute(input, ctx) {
       const output = await input.run(ctx.signal)
       return {
         output,
-        actualCredits: WEB_TOOL_CREDITS,
+        actualCredits: WEB_TOOL_CHARGE,
         providerCostUsd: undefined,
         metadata: { vendor: "tavily" },
       }

@@ -5,6 +5,7 @@
  * Run with `bun test`.
  */
 
+import type { Microcredits } from "../../billing/types"
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { randomUUID } from "node:crypto"
 import {
@@ -639,7 +640,8 @@ describe("getRender", () => {
     expect(settledInputs).toEqual([
       {
         reservationId: job.id,
-        actualCredits: expect.any(BigInt),
+        // $0.05 + 15% overhead
+        actualCredits: 5_750_000n as Microcredits,
         providerCostUsd: 0.05,
         metadata: {
           renderJobId: job.id,

@@ -1,0 +1,27 @@
+---
+description: Design system reference and Feature-Sliced Design (FSD) architecture rules for apps/shorts-web and packages/ui-v2.
+globs: apps/shorts-web/**/*,packages/ui-v2/**/*
+alwaysApply: false
+---
+
+# Shorts Web & UI v2 Conventions
+
+## 1. Figma Design System
+
+When designing new features, making major UI changes, or creating new components, always reference the **Sohizi Lab Design System** in Figma:
+
+- **URL**: https://www.figma.com/design/XQqSUUMxM5f12ANEPfm8y5/sohizi-lab-design-system?node-id=5-2&p=f&t=ZuCW31txeWV9n0gn-11
+- **File Key**: `XQqSUUMxM5f12ANEPfm8y5`
+- **Root Node ID**: `5:2`
+
+Check existing tokens, variables, and component patterns in this Figma file and in `packages/ui-v2` before introducing new UI primitives or styles.
+
+## 2. Feature-Sliced Design (FSD)
+
+Code in `apps/shorts-web` follows **Feature-Sliced Design (FSD) v2.1**. Read and follow the `/feature-sliced-design` skill (`.agents/skills/feature-sliced-design/SKILL.md`) whenever organizing files, adding features, or refactoring modules.
+
+Key principles:
+- **Start in `pages/`**: Keep page-specific UI, state, and API logic in `pages/<slice>/` first. Extract to lower layers (`features/`, `entities/`, `shared/`) only when reused across multiple places with an independent reason to change.
+- **Layer hierarchy**: `app → pages → widgets (discouraged) → features → entities → shared`. Modules may only import from layers strictly below them.
+- **Public API**: Every slice must expose its public exports through `index.ts`. Do not reach into internal slice segments from outside.
+- **Domain-based naming**: Name files after their domain or concern rather than technical roles (avoid generic `types.ts`, `utils.ts`, `helpers.ts`).

@@ -31,6 +31,9 @@ export type ToolResultDelta = {
   chunk: Record<string, unknown>
 }
 
+/** An image a tool shows the model next to its text output. */
+export type ToolResultImage = { url: string; label: string }
+
 export type ToolResultComplete = {
   type: typeof streamEvents.toolResultComplete
   toolName: string
@@ -39,6 +42,7 @@ export type ToolResultComplete = {
   output: string
   usage: Omit<TokenUsage, "modelId">
   metadata?: Record<string, unknown>
+  images?: ToolResultImage[]
 }
 
 // Emitted by the execute function of tools that run sub-agents
@@ -59,6 +63,8 @@ export type VideoEditorChangeChunk = {
   type: typeof streamEvents.videoEditorChange
   change: VideoEditorChange
 }
+
+export type DefaultCustomChunk = OperationChunk | VideoEditorChangeChunk
 
 export type ToolResultEvent = ToolResultDelta | ToolResultComplete
 
@@ -129,6 +135,8 @@ export type LlmCompleteChunk = {
   reasoningText?: string
   vendor?: string
   output?: unknown
+  /** The model answered, but not in the requested format. */
+  invalidOutput?: true
 }
 
 export type LlmChunk =
@@ -143,3 +151,8 @@ export type LlmChunk =
   | ContextCompactionChunk
   | ErrorChunk
   | LlmCompleteChunk
+
+export type AgentChunk<TCustomChunk = DefaultCustomChunk> = {
+  name: string
+  runId: string
+} & (LlmChunk | ToolResultComplete | TCustomChunk)

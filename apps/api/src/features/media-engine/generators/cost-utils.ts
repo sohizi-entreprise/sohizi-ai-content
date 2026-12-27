@@ -1,5 +1,3 @@
-import { ESTIMATE_OVERBOOKING_FACTOR } from "@/features/billing/constants"
-import { credits_to_charge, loaded_cost_usd } from "@/features/billing/credits"
 import { LUMEN_BASE_URL } from "@/features/media-engine/constants"
 
 export type LumenDryRunComponent = {
@@ -58,41 +56,4 @@ export const lumenDryRun = async (
     console.error("[lumenDryRun] failed", error)
     return null
   }
-}
-
-export type CreditConversionOptions = {
-  overheadRate: number
-  overbookingFactor?: number
-}
-
-/**
- * Convert a raw provider USD cost into credits using the standard billing
- * formula: overhead -> loaded cost per credit -> ceil. Applies the overbooking
- * factor on top so estimates reserve a bit more than expected actual.
- */
-export const providerCostToCredits = (
-  providerCostUsd: number,
-  options: CreditConversionOptions,
-): bigint => {
-  const overhead = options.overheadRate
-  const overbook = options.overbookingFactor ?? ESTIMATE_OVERBOOKING_FACTOR
-
-  const loaded = loaded_cost_usd(providerCostUsd, overhead)
-  const baseCredits = credits_to_charge(loaded)
-  const overbooked = Math.ceil(baseCredits * overbook)
-  return BigInt(Math.max(overbooked, 1))
-}
-
-/**
- * Same as providerCostToCredits but with no overbooking (used for the
- * actual `settle` amount on completion).
- */
-export const providerCostToActualCredits = (
-  providerCostUsd: number,
-  options: Omit<CreditConversionOptions, "overbookingFactor">,
-): bigint => {
-  return providerCostToCredits(providerCostUsd, {
-    ...options,
-    overbookingFactor: 1,
-  })
 }

@@ -151,6 +151,11 @@ models:
       priority: 70,
     }
   - { id: xai/grok-build-0.1, apiName: x-ai/grok-build-0.1, priority: 65 }
+  - {
+      id: deepseek/deepseek-v4.1-flash-1214,
+      apiName: deepseek/deepseek-v4.1-flash-1214,
+      priority: 65,
+    }
 parametersMapping:
   parameter_temperature: { vendorParamName: temperature }
   parameter_max_output_tokens: { vendorParamName: max_tokens }

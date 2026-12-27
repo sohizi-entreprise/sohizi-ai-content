@@ -2,7 +2,8 @@ import {
   ESTIMATE_OVERBOOKING_FACTOR,
   VIDEO_OVERHEAD_RATE,
 } from "@/features/billing/constants"
-import { credits_to_charge } from "@/features/billing/credits"
+import { usdToMicrocredits } from "@/features/billing/credits"
+import type { Microcredits } from "@/features/billing/types"
 
 /**
  * Total Lambda time per output frame at 1920×1080, across workers and the
@@ -98,18 +99,13 @@ export function estimatedLambdaDurationMs(
   )
 }
 
-/**
- * Convert a Remotion Lambda USD estimate into credits.
- *
- * Uses the video overhead and, for reserves, the shared overbooking factor.
- * Uses the same loaded-cost unit as AI generations.
- */
-export function lambdaUsdToCredits(
+/** What a Remotion Lambda cost takes from the wallet; `overbook` is for holds. */
+export function lambdaUsdToMicrocredits(
   providerCostUsd: number,
   options: { overbook: boolean },
-): bigint {
-  const loaded = Math.max(0, providerCostUsd) * (1 + VIDEO_OVERHEAD_RATE)
-  const baseCredits = credits_to_charge(loaded)
-  const factor = options.overbook ? ESTIMATE_OVERBOOKING_FACTOR : 1
-  return BigInt(Math.max(Math.ceil(baseCredits * factor), 1))
+): Microcredits {
+  return usdToMicrocredits(Math.max(0, providerCostUsd), {
+    overheadRate: VIDEO_OVERHEAD_RATE,
+    holdFactor: options.overbook ? ESTIMATE_OVERBOOKING_FACTOR : 1,
+  })
 }

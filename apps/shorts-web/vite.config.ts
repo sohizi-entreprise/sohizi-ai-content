@@ -12,6 +12,8 @@ import type { Plugin } from "vite"
 const rootDir = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(rootDir, "../..")
 const uiDir = path.resolve(repoRoot, "packages/ui")
+const uiV2Dir = path.resolve(repoRoot, "packages/ui-v2")
+const accountDir = path.resolve(repoRoot, "packages/account")
 const require = createRequire(import.meta.url)
 
 const hyperframesCoreClient = path.resolve(
@@ -54,19 +56,21 @@ export default defineConfig(({ mode }) => {
   return {
     resolve: {
       dedupe: ["react", "react-dom"],
-      alias: {
-        "@hyperframes/core": hyperframesCoreClient,
-      },
+      // Exact match: the player also imports subpaths such as /runtime-script.
+      alias: [
+        { find: /^@hyperframes\/core$/, replacement: hyperframesCoreClient },
+      ],
     },
     server: {
       port: 3002,
       fs: {
-        allow: [repoRoot, rootDir, uiDir],
+        allow: [repoRoot, rootDir, uiDir, uiV2Dir, accountDir],
       },
       proxy: {
         "/api": {
           target: apiUrl,
           changeOrigin: true,
+          xfwd: true,
           rewrite: (proxyPath) =>
             proxyPath.startsWith("/api/auth") ||
             proxyPath.startsWith("/api/inngest")
@@ -79,6 +83,10 @@ export default defineConfig(({ mode }) => {
       stubHyperframesSsr(),
       nitro({
         routeRules: {
+          "/api/auth": { proxy: `${apiUrl}/api/auth` },
+          "/api/auth/**": { proxy: `${apiUrl}/api/auth/**` },
+          "/api/inngest": { proxy: `${apiUrl}/api/inngest` },
+          "/api/inngest/**": { proxy: `${apiUrl}/api/inngest/**` },
           "/api/**": { proxy: `${apiUrl}/**` },
         },
       }),

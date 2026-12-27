@@ -126,6 +126,6 @@ describe("calculateTextProviderCost & calculateTextCredits", () => {
       outputTokens: 2_000,
     })
 
-    expect(cachedCredits).toBeLessThan(uncachedCredits / 3)
+    expect(Number(cachedCredits)).toBeLessThan(Number(uncachedCredits) / 3)
   })
 })

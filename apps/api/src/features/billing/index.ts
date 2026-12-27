@@ -1,7 +1,9 @@
 import { Elysia } from "elysia"
 import { z } from "zod"
+import { APP_IDS } from "@/lib/app-origins"
 import { authMiddleware } from "@/lib/auth-middleware"
 import { assertOrgMember, requireActiveOrganization } from "@/lib/authorize"
+import { microcreditsToCredits } from "./credits"
 import { billingService } from "./service"
 import { db } from "@/db"
 import { member } from "@/db/schema"
@@ -88,15 +90,20 @@ export const billingRoutes = new Elysia({ prefix: "/billing" })
             id: billing!.productId,
             name: billing!.productName,
             status: billing!.status,
-            allowance: billing!.allowance?.toString() ?? null,
+            allowance:
+              billing!.allowance == null
+                ? null
+                : microcreditsToCredits(billing!.allowance).toString(),
             periodEnd: billing!.periodEnd?.toISOString() ?? null,
             cancelAtPeriodEnd: billing!.cancelAtPeriodEnd,
             pendingProductId: billing!.pendingProductId,
           }
         : null,
-      balance: balances.balance.toString(),
-      includedBalance: balances.subscriptionBalance.toString(),
-      purchasedBalance: balances.paygBalance.toString(),
+      balance: microcreditsToCredits(balances.balance).toString(),
+      includedBalance: microcreditsToCredits(
+        balances.subscriptionBalance,
+      ).toString(),
+      purchasedBalance: microcreditsToCredits(balances.paygBalance).toString(),
       includedExpiresAt: balances.balanceExpiresAt?.toISOString() ?? null,
       purchasedExpiresAt: balances.paygBalanceExpiresAt?.toISOString() ?? null,
     }
@@ -111,6 +118,7 @@ export const billingRoutes = new Elysia({ prefix: "/billing" })
         body.kind,
         body.units,
         user.email,
+        body.app,
       )
     },
     {
@@ -118,6 +126,7 @@ export const billingRoutes = new Elysia({ prefix: "/billing" })
         productId: z.string(),
         kind: z.enum(["plan", "pack"]),
         units: z.number().int().positive().optional(),
+        app: z.enum(APP_IDS).optional(),
       }),
     },
   )
@@ -137,10 +146,14 @@ export const billingRoutes = new Elysia({ prefix: "/billing" })
     const { organizationId } = await billingContext(user.id, session, true)
     return cancel(organizationId, true)
   })
-  .post("/portal", async ({ session, user }) => {
-    const { organizationId } = await billingContext(user.id, session, true)
-    return portal(organizationId)
-  })
+  .post(
+    "/portal",
+    async ({ session, user, body }) => {
+      const { organizationId } = await billingContext(user.id, session, true)
+      return portal(organizationId, body?.app)
+    },
+    { body: z.object({ app: z.enum(APP_IDS).optional() }).optional() },
+  )
   .post("/reconcile", async ({ session, user }) => {
     const { organizationId } = await billingContext(user.id, session, true)
     await reconcileOrganization(organizationId)
@@ -157,9 +170,11 @@ export const billingRoutes = new Elysia({ prefix: "/billing" })
       const balances = await billingService.getBalances(organizationId)
       return {
         organizationId,
-        balance: balances.balance.toString(),
-        subscriptionBalance: balances.subscriptionBalance.toString(),
-        paygBalance: balances.paygBalance.toString(),
+        balance: microcreditsToCredits(balances.balance).toString(),
+        subscriptionBalance: microcreditsToCredits(
+          balances.subscriptionBalance,
+        ).toString(),
+        paygBalance: microcreditsToCredits(balances.paygBalance).toString(),
         balanceExpiresAt: balances.balanceExpiresAt?.toISOString() ?? null,
         paygBalanceExpiresAt:
           balances.paygBalanceExpiresAt?.toISOString() ?? null,

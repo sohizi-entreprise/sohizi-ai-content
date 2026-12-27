@@ -38,7 +38,7 @@ const defaultForm: FormState = {
   targetType: "email",
   targetValue: "",
   creditType: "payg",
-  amount: "500",
+  amount: "150",
   reason: "",
 }
 

@@ -30,7 +30,7 @@ const PRICING_WAVE_COLORS = [
 
 const ease = [0.22, 1, 0.36, 1] as const
 const CREDIT_STEP = 50
-const CREDIT_SLIDER_MAX = 50_000
+const CREDIT_SLIDER_MAX = 15_000
 
 type TopUpPrice = {
   id: string
@@ -76,7 +76,7 @@ function Reveal({
 export function PricingPage() {
   const reduceMotion = useReducedMotion()
   const [topUpPrice, setTopUpPrice] = useState<TopUpPrice | null>(null)
-  const [topUpUnits, setTopUpUnits] = useState(1000)
+  const [topUpUnits, setTopUpUnits] = useState(300)
 
   useEffect(() => {
     let mounted = true

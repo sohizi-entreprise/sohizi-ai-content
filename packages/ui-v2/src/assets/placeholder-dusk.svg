@@ -1,0 +1,34 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="211" height="300" viewBox="0 0 211 300" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Project placeholder" clip-path="url(#clip0_0_114)">
+<rect width="211" height="300" fill="url(#paint0_linear_0_114)"/>
+<g id="glow" opacity="0.35" filter="url(#filter0_f_0_114)">
+<ellipse cx="35" cy="55" rx="105" ry="95" fill="#A995FF"/>
+</g>
+<g id="glow_2" opacity="0.55" filter="url(#filter1_f_0_114)">
+<ellipse cx="175" cy="265" rx="95" ry="85" fill="#FF6A14"/>
+</g>
+<circle id="ring" opacity="0.35" cx="105" cy="139" r="64.5" stroke="#FFA53A"/>
+<circle id="ring_2" opacity="0.4" cx="105" cy="139" r="42.5" stroke="#A995FF"/>
+<g id="grain">
+</g>
+</g>
+<defs>
+<filter id="filter0_f_0_114" x="-130" y="-100" width="330" height="310" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feGaussianBlur stdDeviation="30" result="effect1_foregroundBlur_0_114"/>
+</filter>
+<filter id="filter1_f_0_114" x="24" y="124" width="302" height="282" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feGaussianBlur stdDeviation="28" result="effect1_foregroundBlur_0_114"/>
+</filter>
+<linearGradient id="paint0_linear_0_114" x1="105.5" y1="0" x2="105.5" y2="300" gradientUnits="userSpaceOnUse">
+<stop stop-color="#050404"/>
+<stop offset="1" stop-color="#211B3B"/>
+</linearGradient>
+<clipPath id="clip0_0_114">
+<rect width="211" height="300" fill="white"/>
+</clipPath>
+</defs>
+</svg>

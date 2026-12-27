@@ -34,7 +34,6 @@ import {
   estimateCatalogMediaCredits,
   mediaOverheadRate,
 } from "./catalog-cost"
-import { providerCostToCredits } from "./generators/cost-utils"
 import {
   acquireUserSlot,
   releaseUserSlot,
@@ -45,7 +44,11 @@ import { releaseCapacityLease } from "@/features/capacity/router"
 import { resolveAccount } from "@/features/capacity/registry"
 import { createProvider } from "./providers/factory"
 import { getGenerationRequest } from "../generation-request/repo"
-import { billingService, safeRefund } from "@/features/billing"
+import {
+  billingService,
+  safeRefund,
+  usdToMicrocredits,
+} from "@/features/billing"
 
 export async function getUploadUrl(projectId: string, data: GetUploadUrlInput) {
   const project = await getProjectById(projectId)
@@ -225,9 +228,8 @@ export const generateAsset = async (payload: RunAgentPayload) => {
     payload.model,
     payload.settings,
   )
-  const estimatedCredits = providerCostToCredits(priceUSD, {
+  const estimatedCredits = usdToMicrocredits(priceUSD, {
     overheadRate,
-    overbookingFactor: 1,
   })
 
   let userLease = null as Awaited<ReturnType<typeof acquireUserSlot>>

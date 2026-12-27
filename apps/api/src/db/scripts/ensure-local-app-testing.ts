@@ -29,12 +29,17 @@ requireLocalUrl("BETTER_AUTH_URL", process.env.BETTER_AUTH_URL)
 requireLocalUrl("FRONTEND_URL", process.env.FRONTEND_URL)
 
 // Import the database only after rejecting non-local connection settings.
-const [{ db }, { account, member, organization, user }, { billingService }] =
-  await Promise.all([
-    import("@/db"),
-    import("@/db/schema"),
-    import("@/features/billing/service"),
-  ])
+const [
+  { db },
+  { account, member, organization, user },
+  { billingService },
+  { creditsToMicrocredits },
+] = await Promise.all([
+  import("@/db"),
+  import("@/db/schema"),
+  import("@/features/billing/service"),
+  import("@/features/billing/credits"),
+])
 
 const result = await db.transaction(async (tx) => {
   // Serialize concurrent invocations; the member table has no unique pair key.
@@ -149,7 +154,7 @@ const result = await db.transaction(async (tx) => {
 // retry also repairs a previous run that stopped after the account transaction.
 await billingService.topup({
   organizationId: result.organizationId,
-  amount: 500n,
+  amount: creditsToMicrocredits(150),
   idempotencyKey: `org-welcome:${result.organizationId}`,
   metadata: { reason: "welcome_credits" },
 })

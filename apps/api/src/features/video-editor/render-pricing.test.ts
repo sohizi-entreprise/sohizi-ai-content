@@ -4,7 +4,7 @@ import {
   DEFAULT_RENDER_CONCURRENCY,
   estimatedLambdaDurationMs,
   framesPerLambdaForDuration,
-  lambdaUsdToCredits,
+  lambdaUsdToMicrocredits,
   lambdasInvokedForDuration,
   MS_PER_FRAME_AT_1080P,
   resolutionScale,
@@ -66,17 +66,21 @@ describe("estimatedLambdaDurationMs", () => {
   })
 })
 
-describe("lambdaUsdToCredits", () => {
+describe("lambdaUsdToMicrocredits", () => {
   test("reserves overhead and overbooking on the estimate", () => {
-    // 1.00 * 1.15 = 1.15 → 384 credits, * 1.15 overbook → 442
-    expect(lambdaUsdToCredits(1, { overbook: true })).toBe(442n)
+    // $1.00 * 1.15 overhead * 1.15 hold = $1.3225 = 132.25 credits
+    expect(Number(lambdaUsdToMicrocredits(1, { overbook: true }))).toBe(
+      132_250_000,
+    )
   })
 
   test("settles overhead without overbooking", () => {
-    expect(lambdaUsdToCredits(1, { overbook: false })).toBe(384n)
+    expect(Number(lambdaUsdToMicrocredits(1, { overbook: false }))).toBe(
+      115_000_000,
+    )
   })
 
-  test("charges at least one credit", () => {
-    expect(lambdaUsdToCredits(0, { overbook: false })).toBe(1n)
+  test("charges nothing when nothing was spent", () => {
+    expect(Number(lambdaUsdToMicrocredits(0, { overbook: false }))).toBe(0)
   })
 })

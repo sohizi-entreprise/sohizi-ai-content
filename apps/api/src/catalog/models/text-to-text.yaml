@@ -593,3 +593,32 @@ models:
           defaultValue: medium,
           allowedValues: [low, medium, high],
         }
+
+  - id: deepseek/deepseek-v4.1-flash-1214
+    name: DeepSeek V4.1 Flash
+    provider: deepseek
+    description: >
+      Cheap long-context model that calls tools and reads images. Runs every
+      short-video agent.
+    contextWindow: 1_048_576
+    pricing:
+      { unit: per_1m_tokens, input: 0.25, output: 1.00, cached_input: 0.005 }
+    categories: [text-to-text]
+    parameters:
+      - {
+          id: parameter_temperature,
+          required: false,
+          defaultValue: 1,
+          constraints: { min: 0, max: 2, step: 0.1 },
+        }
+      - {
+          id: parameter_max_output_tokens,
+          required: false,
+          constraints: { min: 1, max: 262144 },
+        }
+      - {
+          id: parameter_reasoning_effort,
+          required: false,
+          defaultValue: medium,
+          allowedValues: [none, minimal, low, medium, high],
+        }

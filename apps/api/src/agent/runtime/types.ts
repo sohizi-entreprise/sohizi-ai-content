@@ -1,11 +1,11 @@
 import type { ModelMessage, ToolSet } from "ai"
 import type { z } from "zod"
 import type {
+  DefaultCustomChunk,
   LlmChunk,
   ProgressUpdate,
-  ToolResultComplete,
 } from "./llm-response"
-import type { BaseTool, DefaultCustomChunk } from "./tool-definition"
+import type { BaseTool } from "./tool-definition"
 import type { AgentStateManager } from "./state-manager"
 import type { Persistence } from "./persistence"
 import type { LoopDetectorConfig } from "./loop-detector"
@@ -15,10 +15,7 @@ import type {
   ContextSummarizerRunner,
 } from "./context-manager"
 
-export type AgentChunk<TCustomChunk = DefaultCustomChunk> = {
-  name: string
-  runId: string
-} & (LlmChunk | ToolResultComplete | TCustomChunk)
+export type { AgentChunk } from "./llm-response"
 
 export type LlmStreamRunnerInput = {
   messages: ModelMessage[]

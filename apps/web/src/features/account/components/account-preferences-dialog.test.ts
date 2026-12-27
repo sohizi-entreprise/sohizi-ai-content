@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
+import { formatCreditCost, formatCredits, formatDate } from "@sohizi/account"
 import { generateSlugSuffix, toSlug } from "../lib"
 import { formatEstimateText } from "./account-preferences-dialog"
-import { formatCredits, formatDate } from "./billing-summary"
 import {
   ACCOUNT_PREFERENCES_TAB_ID,
   useEditorStore,
@@ -13,22 +13,25 @@ describe("account-preferences-dialog helpers", () => {
     expect(
       formatEstimateText({
         kind: "fixed",
-        credits: 9,
+        credits: 2.64,
         unitLabel: "credits",
       }),
-    ).toBe("9 credits")
+    ).toBe("2.6 credits")
     expect(
       formatEstimateText({
         kind: "range",
-        minCredits: 307,
-        maxCredits: 1150,
+        minCredits: 92,
+        maxCredits: 1345,
         unitLabel: "credits (depending on duration)",
       }),
-    ).toBe("307 - 1,150 credits (depending on duration)")
+    ).toBe("92 - 1,345 credits (depending on duration)")
   })
 
   it("formats billing credits and dates", () => {
     expect(formatCredits("12500")).toBe("12,500")
+    expect(formatCredits("659.52")).toBe("659")
+    expect(formatCreditCost(0.02)).toBe("<0.1")
+    expect(formatCreditCost(0)).toBe("0")
     expect(formatDate(null)).toBe("—")
   })
 

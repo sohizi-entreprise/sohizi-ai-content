@@ -29,13 +29,25 @@ export class FakeR2Bucket {
   }
 }
 
+/** Container namespace stub: every instance answers with the same handler. */
+export function fakeContainers(
+  handler: (request: Request, name: string) => Response | Promise<Response>,
+) {
+  return {
+    idFromName: (name: string) => name,
+    get: (name: string) => ({
+      fetch: (request: Request) => Promise.resolve(handler(request, name)),
+    }),
+  }
+}
+
 export type TestEnv = {
   bucket: FakeR2Bucket
   env: WorkerEnv
 }
 
 export function createTestEnv(
-  overrides: Partial<Record<string, string>> = {},
+  overrides: Partial<Record<string, unknown>> = {},
 ): TestEnv {
   const bucket = new FakeR2Bucket()
   const env = {

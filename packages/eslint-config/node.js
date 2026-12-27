@@ -24,8 +24,18 @@ const preset = [
       ],
     },
   },
+  {
+    files: ["**/*.browser.js"],
+    languageOptions: {
+      globals: {
+        ...globals.browser,
+      },
+    },
+  },
   prettierRecommended,
 ]
+
+export { globals }
 
 /** @type {import('eslint').Linter.Config[]} */
 export default preset

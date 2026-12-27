@@ -1,5 +1,9 @@
 import { randomBytes } from "node:crypto"
 import type { PromoLink } from "@/db/schema"
+import {
+  creditsToMicrocredits,
+  microcreditsToCredits,
+} from "@/features/billing/credits"
 import { billingService } from "@/features/billing/service"
 import { BadRequest, Conflict, NotFound } from "@/features/error"
 import { captureUnexpectedError, logSentryWarning } from "@/sentry"
@@ -28,7 +32,7 @@ export const serializePromoLink = (link: PromoLink): PromoLinkDto => ({
   id: link.id,
   code: link.code,
   description: link.description,
-  credits: Number(link.credits),
+  credits: microcreditsToCredits(link.credits),
   maxUses: link.maxUses,
   usedCount: link.usedCount,
   expiresAt: link.expiresAt ? link.expiresAt.toISOString() : null,
@@ -98,7 +102,7 @@ export const createPromoLink = async (
     const created = await repo.createPromoLink({
       code,
       description: input.description,
-      credits: BigInt(input.credits),
+      credits: creditsToMicrocredits(input.credits),
       maxUses: input.maxUses ?? null,
       expiresAt,
       enabled: input.enabled ?? true,
@@ -192,7 +196,7 @@ export const validatePromoLinkCode = async (
     id: link.id,
     code: link.code,
     description: link.description,
-    credits: Number(link.credits),
+    credits: microcreditsToCredits(link.credits),
   }
 }
 
@@ -315,7 +319,7 @@ export const claimAndFulfillPromoLinkForUser = async (input: {
     claimed: !alreadyClaimed,
     alreadyClaimed,
     fulfilledCount,
-    credits: Number(claim.credits),
+    credits: microcreditsToCredits(claim.credits),
     organizationId: targetOrgId,
   }
 }

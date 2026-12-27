@@ -4,16 +4,17 @@ import {
   Scripts,
   createRootRoute,
 } from "@tanstack/react-router"
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { useState } from "react"
-import appCss from "../styles.css?url"
+import { QueryProvider } from "@/app/providers"
+import appCss from "@/app/styles/styles.css?url"
 
 export const Route = createRootRoute({
   head: () => ({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "HyperFrames Studio — Sohizi Shorts" },
+      { name: "color-scheme", content: "dark" },
+      { name: "theme-color", content: "#0B0A09" },
+      { title: "Sohizi Lab — Shorts Studio" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
@@ -25,7 +26,7 @@ export const Route = createRootRoute({
       },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Host+Grotesk:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;600&display=swap",
       },
     ],
   }),
@@ -39,7 +40,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       <head>
         <HeadContent />
       </head>
-      <body className="min-h-screen bg-[#090a0f] text-slate-100 antialiased selection:bg-indigo-500/30">
+      <body className="min-h-screen bg-bg-canvas text-text-primary antialiased selection:bg-action-fire/30">
         {children}
         <Scripts />
       </body>
@@ -48,21 +49,9 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 }
 
 function RootComponent() {
-  const [queryClient] = useState(
-    () =>
-      new QueryClient({
-        defaultOptions: {
-          queries: {
-            staleTime: 5_000,
-            refetchOnWindowFocus: false,
-          },
-        },
-      }),
-  )
-
   return (
-    <QueryClientProvider client={queryClient}>
+    <QueryProvider>
       <Outlet />
-    </QueryClientProvider>
+    </QueryProvider>
   )
 }

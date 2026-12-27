@@ -1,72 +1,26 @@
-import { resetAnalyticsUser } from "@sohizi/analytics/browser"
-import { useEffect, useState } from "react"
+import { getInitials, useProfile } from "@sohizi/account"
 import { useNavigate } from "@tanstack/react-router"
 import { Button } from "@sohizi/ui/button"
 import { Card, CardContent } from "@sohizi/ui/card"
 import { Spinner } from "@sohizi/ui/spinner"
 import { Check, LogOut } from "lucide-react"
-import { getInitials } from "../lib"
-import {
-  authClient,
-  exitImpersonationOrSignOut,
-  organization,
-  useSession,
-} from "@/lib/auth-client"
-
-type Organization = {
-  id: string
-  name: string
-  slug: string
-}
 
 export function AccountProfilePage() {
-  const { data: session, refetch } = useSession()
   const navigate = useNavigate()
-  const [signingOut, setSigningOut] = useState(false)
-  const [deleting, setDeleting] = useState(false)
-  const [deleteError, setDeleteError] = useState<string | null>(null)
-  const [orgs, setOrgs] = useState<Array<Organization>>([])
-  const [loadingOrgs, setLoadingOrgs] = useState(true)
-  const [switchingId, setSwitchingId] = useState<string | null>(null)
-  const user = session?.user
-  const activeOrganizationId = session?.session.activeOrganizationId
-  const isImpersonating = Boolean(session?.session.impersonatedBy)
-
-  useEffect(() => {
-    void organization.list().then(({ data }) => {
-      setOrgs(data ?? [])
-      setLoadingOrgs(false)
-    })
-  }, [])
-
-  const handleSwitch = async (organizationId: string) => {
-    setSwitchingId(organizationId)
-    await organization.setActive({ organizationId })
-    await refetch()
-    setSwitchingId(null)
-  }
-
-  const handleSignOut = async () => {
-    setSigningOut(true)
-    await exitImpersonationOrSignOut(isImpersonating)
-  }
-
-  const handleDeleteAccount = async () => {
-    const confirmed = window.confirm(
-      "Delete your account? This permanently deletes your account and any workspace where you are the only member, including its projects and subscription. This cannot be undone.",
-    )
-    if (!confirmed) return
-    setDeleting(true)
-    setDeleteError(null)
-    const { error } = await authClient.deleteUser()
-    if (error) {
-      setDeleteError(error.message || "Could not delete your account.")
-      setDeleting(false)
-      return
-    }
-    resetAnalyticsUser()
-    navigate({ to: "/sign-in" })
-  }
+  const {
+    user,
+    activeOrganizationId,
+    isImpersonating,
+    orgs,
+    loadingOrgs,
+    switchingId,
+    switchOrganization,
+    signingOut,
+    signOut,
+    deleting,
+    deleteError,
+    deleteAccount,
+  } = useProfile({ onDeleted: () => void navigate({ to: "/sign-in" }) })
 
   return (
     <div className="space-y-6">
@@ -96,7 +50,7 @@ export function AccountProfilePage() {
 
             <Button
               variant="outline"
-              onClick={() => void handleSignOut()}
+              onClick={() => void signOut()}
               disabled={signingOut}
               className="cursor-pointer border-white/20! rounded-full hover:scale-105 transition-transform duration-200 ml-auto"
             >
@@ -159,7 +113,7 @@ export function AccountProfilePage() {
                         variant="outline"
                         size="sm"
                         disabled={switchingId === org.id}
-                        onClick={() => void handleSwitch(org.id)}
+                        onClick={() => void switchOrganization(org.id)}
                       >
                         {switchingId === org.id && <Spinner />}
                         {switchingId === org.id ? "Switching..." : "Switch"}
@@ -187,7 +141,7 @@ export function AccountProfilePage() {
           ) : null}
           <Button
             variant="destructive"
-            onClick={() => void handleDeleteAccount()}
+            onClick={() => void deleteAccount()}
             disabled={deleting || isImpersonating}
             className="cursor-pointer"
           >

@@ -128,7 +128,7 @@ describe("model-preferences", () => {
     expect(result.parameters).toEqual({ quality: "medium", resolution: "1k" })
     expect(result.estimate).toEqual({
       kind: "fixed",
-      credits: 9,
+      credits: 2.64,
       unitLabel: "credits",
     })
   })
@@ -175,8 +175,8 @@ describe("model-preferences", () => {
     expect(result.parameters).toEqual({ resolution: "720p" })
     expect(result.estimate).toEqual({
       kind: "range",
-      minCredits: 307,
-      maxCredits: 1150,
+      minCredits: 92,
+      maxCredits: 345,
       unitLabel: "credits (depending on duration)",
     })
   })

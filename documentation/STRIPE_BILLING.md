@@ -6,11 +6,39 @@ The customer-facing billing API uses the Stripe SDK. Better Auth continues to ha
 
 Set `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_STARTER_PRICE_ID`, `STRIPE_CREATOR_PRICE_ID`, `STRIPE_STUDIO_PRICE_ID`, `STRIPE_PRO_PRICE_ID`, `STRIPE_CREDIT_PRICE_ID`, and `STRIPE_PORTAL_CONFIGURATION_ID`. Use the existing sandbox prices for Starter, Creator, Studio, Pro, and credits in sandbox; use the corresponding live IDs in production. Do not mix test and live keys or prices.
 
-Managed Payments accepted unpaid subscription and extra-credit Checkout sessions in both the sandbox and live accounts on 2026-11-15. The five products in both accounts use the eligible `txcd_10105001` tax code, cloud-based AI service for personal use. Every plan product has positive integer `creditAmount` and `planTier` metadata. The one-time credit product has positive integer `minimumUnits`; one price unit buys one credit. The sandbox minimum is 250 credits and the live minimum is 500 credits.
+Managed Payments accepted unpaid subscription and extra-credit Checkout sessions in both the sandbox and live accounts on 2026-11-15. The five products in both accounts use the eligible `txcd_10105001` tax code, cloud-based AI service for personal use. Every plan product has positive integer `creditAmount` and `planTier` metadata. The one-time credit product has positive integer `minimumUnits`; one price unit buys one credit. The sandbox minimum is 100 credits and the live minimum is 150 credits.
 
 Use the sandbox portal configuration `bpc_1Ubl4uPkk5GV6lkptHeTztu1` or the live configuration `bpc_1UbqoGPWtR47ttOqA31Zw0ld`. Both allow payment-method updates and invoice history and disable plan switching, quantity changes, pausing, and cancellation. To configure this in the Dashboard, open **Settings → Billing → Customer portal**, disable **Switch plan**, **Update quantities**, and **Cancel subscription**, then copy the configuration ID. Link provides separate subscription controls; verify that those cannot violate Sohizi's plan-change rules before launch.
 
 Register `POST /billing/stripe/webhook` for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `invoice.paid`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, and `charge.refunded`. The endpoint verifies the Stripe signature and checks live/test mode. The daily reconciliation job repairs missed webhook deliveries.
+
+## Credits and microcredits
+
+One credit pays for $0.01 of provider cost, overhead included (`USD_PER_CREDIT`). Wallets, reservations, the ledger, promo links and grants store whole **microcredits**: 1 credit = 1,000,000. A charge is rounded once, up to the next microcredit, in `usdToMicrocredits`. People buy, grant and see credits; `creditsToMicrocredits` and `microcreditsToCredits` in `apps/api/src/features/billing/credits.ts` convert at the edges.
+
+| Plan    | Credits a month |
+| ------- | --------------- |
+| Starter | 700             |
+| Creator | 1,100           |
+| Studio  | 1,900           |
+| Pro     | 3,200           |
+
+Top-ups cost $0.03 a credit, at most 15,000 credits at a time.
+
+## Release of migration `0076_microcredits`
+
+The migration multiplies every stored amount by 300,000 and must never run while an older API is up: the old code would read microcredits as whole credits and write unscaled charges. Both the RC job and `scripts/deploy-blue-green.sh` migrate **before** they stop the old API, so stop it by hand for this one release. Do the sandbox (RC) first, then production.
+
+1. Create a one-time $0.03 price on the credits product and put its ID in `STRIPE_CREDIT_PRICE_ID` for that environment.
+2. Back up the database.
+3. Stop the running API and wait for it to exit. Check that `billing_ledger` gets no new rows.
+4. In Stripe, set `creditAmount` on the plan products to 700, 1100, 1900 and 3200, and `minimumUnits` on the credits product to 100 (sandbox) or 150 (live).
+5. Deploy as usual. The migration runs, then the new API starts.
+6. Compare a known organization's balance: 1,000 old credits show as 300.
+
+Media jobs that were running keep their converted hold, and the new code works out their final charge from dollars. To go back, restore the backup or divide the same columns by 300,000; starting the old image alone is not enough.
+
+Promo links keep their value, but a description that names an old amount has to be edited in the admin.
 
 ## Outstanding launch checks
 

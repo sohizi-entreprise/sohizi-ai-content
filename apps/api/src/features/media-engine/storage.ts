@@ -414,16 +414,20 @@ export async function generateSignedUploadUrl(
   fileName: string,
   contentType: string,
   contentLength: number,
+  /** Replaces the default size limit and generated storage key. */
+  override: { maxBytes?: number; storageKey?: string } = {},
 ): Promise<{ url: string; storageKey: string }> {
   if (!Number.isSafeInteger(contentLength) || contentLength < 0) {
     throw new Error("Invalid upload size")
   }
-  if (contentLength > getMaxUploadSizeInBytes(contentType)) {
+  const maxBytes = override.maxBytes ?? getMaxUploadSizeInBytes(contentType)
+  if (contentLength > maxBytes) {
     throw new Error("File exceeds the maximum allowed size")
   }
 
   const assetFolder = getAssetFolder(contentType)
-  const storageKey = buildStoragePath(assetFolder, fileName)
+  const storageKey =
+    override.storageKey ?? buildStoragePath(assetFolder, fileName)
   const config = getS3Config()
 
   return {
@@ -539,12 +543,18 @@ async function streamUrlToR2(
 export async function uploadFromUrl(
   sourceUrl: string,
   destinationPath: string,
-): Promise<{ url: string; storageKey: string; size: number }> {
+): Promise<{
+  url: string
+  storageKey: string
+  size: number
+  contentType: string
+}> {
   const uploaded = await streamUrlToR2(sourceUrl, destinationPath)
   return {
     url: uploaded.url,
     storageKey: uploaded.storageKey,
     size: uploaded.size,
+    contentType: uploaded.contentType,
   }
 }
 
@@ -606,6 +616,14 @@ export function buildStoragePath(
 export async function fileExists(storageKey: string): Promise<boolean> {
   const client = getS3Client()
   return await client.exists(storageKey)
+}
+
+/** Size and type only; unlike `getFileMetadata` it never downloads the file. */
+export async function getFileStat(
+  storageKey: string,
+): Promise<{ contentType: string; size: number }> {
+  const stat = await getS3Client().stat(storageKey)
+  return { contentType: stat.type, size: stat.size }
 }
 
 export type FileMetadataResult = {

@@ -4,6 +4,10 @@ import { db, pool } from "@/db"
 import { member, organization, user } from "@/db/schema"
 import { resetCommandCache } from "@/catalog/commands"
 import { syncCatalog, type CatalogWriteMode } from "@/catalog/populate"
+import {
+  creditsToMicrocredits,
+  microcreditsToCredits,
+} from "@/features/billing/credits"
 import { billingService } from "@/features/billing/service"
 import { BadRequest, Conflict, NotFound } from "@/features/error"
 import {
@@ -878,7 +882,7 @@ export const grantAdminCredits = async (
     targetOrg = membershipRow
   }
 
-  const amount = BigInt(input.amount)
+  const amount = creditsToMicrocredits(input.amount)
   const idempotencyKey = `admin-grant:${crypto.randomUUID()}`
   const reason = input.reason?.trim() || "admin_manual_grant"
   const metadata: Record<string, unknown> = {
@@ -911,9 +915,9 @@ export const grantAdminCredits = async (
     userEmail: matchedUser?.email ?? null,
     creditType: input.creditType,
     grantedAmount: input.amount,
-    balance: Number(balances.balance),
-    subscriptionBalance: Number(balances.subscriptionBalance),
-    paygBalance: Number(balances.paygBalance),
+    balance: microcreditsToCredits(balances.balance),
+    subscriptionBalance: microcreditsToCredits(balances.subscriptionBalance),
+    paygBalance: microcreditsToCredits(balances.paygBalance),
   }
 }
 

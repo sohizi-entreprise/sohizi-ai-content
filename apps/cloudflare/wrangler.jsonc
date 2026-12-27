@@ -1,5 +1,6 @@
 /**
- * Sohizi Cloudflare service: MP3 trimming and YouTube iframe screenshots.
+ * Sohizi Cloudflare service: MP3 trimming, YouTube iframe screenshots,
+ * and containers that preview compositions and analyse media for hf-videos.
  *
  * For more details on how to configure Wrangler, refer to:
  * https://developers.cloudflare.com/workers/wrangler/configuration/
@@ -17,11 +18,33 @@
   "browser": {
     "binding": "BROWSER",
   },
+  "containers": [
+    {
+      "class_name": "HfPreviewContainer",
+      "image": "./containers/preview/Dockerfile",
+      "instance_type": "standard-4",
+      "max_instances": 10,
+    },
+    {
+      "class_name": "HfAnalysisContainer",
+      "image": "./containers/analysis/Dockerfile",
+      "instance_type": "standard-3",
+      "max_instances": 10,
+    },
+  ],
   "durable_objects": {
     "bindings": [
       {
         "name": "YOUTUBE_BROWSER_POOL",
         "class_name": "YoutubeBrowserPool",
+      },
+      {
+        "name": "HF_PREVIEW_CONTAINER",
+        "class_name": "HfPreviewContainer",
+      },
+      {
+        "name": "HF_ANALYSIS_CONTAINER",
+        "class_name": "HfAnalysisContainer",
       },
     ],
   },
@@ -34,6 +57,10 @@
       "tag": "v2",
       "deleted_classes": ["RemotionRenderContainer"],
       "new_sqlite_classes": ["YoutubeBrowserPool"],
+    },
+    {
+      "tag": "v3",
+      "new_sqlite_classes": ["HfPreviewContainer", "HfAnalysisContainer"],
     },
   ],
   "r2_buckets": [
@@ -53,11 +80,33 @@
       "browser": {
         "binding": "BROWSER",
       },
+      "containers": [
+        {
+          "class_name": "HfPreviewContainer",
+          "image": "./containers/preview/Dockerfile",
+          "instance_type": "standard-4",
+          "max_instances": 10,
+        },
+        {
+          "class_name": "HfAnalysisContainer",
+          "image": "./containers/analysis/Dockerfile",
+          "instance_type": "standard-3",
+          "max_instances": 10,
+        },
+      ],
       "durable_objects": {
         "bindings": [
           {
             "name": "YOUTUBE_BROWSER_POOL",
             "class_name": "YoutubeBrowserPool",
+          },
+          {
+            "name": "HF_PREVIEW_CONTAINER",
+            "class_name": "HfPreviewContainer",
+          },
+          {
+            "name": "HF_ANALYSIS_CONTAINER",
+            "class_name": "HfAnalysisContainer",
           },
         ],
       },
@@ -70,6 +119,10 @@
           "tag": "v2",
           "deleted_classes": ["RemotionRenderContainer"],
           "new_sqlite_classes": ["YoutubeBrowserPool"],
+        },
+        {
+          "tag": "v3",
+          "new_sqlite_classes": ["HfPreviewContainer", "HfAnalysisContainer"],
         },
       ],
       "r2_buckets": [
@@ -89,11 +142,33 @@
       "browser": {
         "binding": "BROWSER",
       },
+      "containers": [
+        {
+          "class_name": "HfPreviewContainer",
+          "image": "./containers/preview/Dockerfile",
+          "instance_type": "standard-4",
+          "max_instances": 10,
+        },
+        {
+          "class_name": "HfAnalysisContainer",
+          "image": "./containers/analysis/Dockerfile",
+          "instance_type": "standard-3",
+          "max_instances": 10,
+        },
+      ],
       "durable_objects": {
         "bindings": [
           {
             "name": "YOUTUBE_BROWSER_POOL",
             "class_name": "YoutubeBrowserPool",
+          },
+          {
+            "name": "HF_PREVIEW_CONTAINER",
+            "class_name": "HfPreviewContainer",
+          },
+          {
+            "name": "HF_ANALYSIS_CONTAINER",
+            "class_name": "HfAnalysisContainer",
           },
         ],
       },
@@ -106,6 +181,10 @@
           "tag": "v2",
           "deleted_classes": ["RemotionRenderContainer"],
           "new_sqlite_classes": ["YoutubeBrowserPool"],
+        },
+        {
+          "tag": "v3",
+          "new_sqlite_classes": ["HfPreviewContainer", "HfAnalysisContainer"],
         },
       ],
       "r2_buckets": [

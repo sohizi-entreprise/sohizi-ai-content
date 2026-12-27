@@ -9,6 +9,11 @@ import {
 } from "@/features/billing/inngest"
 import { sweepExpiredArtifacts } from "@/agent/harness/film-studio/artifact-expiration"
 import { sweepExpiredAssets } from "@/features/media-engine/asset-expiration"
+import {
+  handleHfAudioMap,
+  handleHfStyleBlueprint,
+  handleHfTranscript,
+} from "@/hf-videos/features/media-analysis/inngest"
 
 export { inngest } from "./client"
 
@@ -22,4 +27,7 @@ export const functions = [
   reconcileStripeBilling,
   sweepExpiredArtifacts,
   sweepExpiredAssets,
+  handleHfAudioMap,
+  handleHfStyleBlueprint,
+  handleHfTranscript,
 ]

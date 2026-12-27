@@ -7,7 +7,10 @@ import {
   calculateMediaProviderCost,
   resolveMediaPricingParams,
 } from "@/features/billing/credits"
-import { providerCostToCredits } from "./generators/cost-utils"
+import {
+  microcreditsToCredits,
+  usdToMicrocredits,
+} from "@/features/billing/credits"
 import {
   getModelById,
   listModelParameterBindings,
@@ -51,10 +54,9 @@ export const estimateCatalogMediaCredits = async (
   mediaType: ProviderMediaType,
 ) => {
   const priceUsd = await estimateCatalogMediaCostUsd(modelId, payload)
-  return Number(
-    providerCostToCredits(priceUsd, {
+  return microcreditsToCredits(
+    usdToMicrocredits(priceUsd, {
       overheadRate: mediaOverheadRate(mediaType),
-      overbookingFactor: 1,
     }),
   )
 }

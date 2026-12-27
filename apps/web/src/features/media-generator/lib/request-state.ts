@@ -1,3 +1,4 @@
+import { formatCreditCost } from "@sohizi/account"
 import {
   AUDIO_SUBTYPES,
   GENERATION_TYPES,
@@ -231,7 +232,7 @@ export function getGenerationDetails(
   if (options.credits != null && Number.isFinite(options.credits)) {
     meta.push({
       label: "Credits",
-      value: String(options.credits),
+      value: formatCreditCost(options.credits),
     })
   }
 

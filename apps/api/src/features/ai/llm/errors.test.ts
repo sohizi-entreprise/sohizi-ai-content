@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { APICallError } from "ai"
 import { LlmConfigurationError, isFailoverError } from "./errors"
-import { isAbortedByUser } from "@/agent/harness/film-studio/llm-client"
+import { isAbortedByUser } from "./client"
 
 function apiError(statusCode: number, isRetryable: boolean) {
   return new APICallError({
