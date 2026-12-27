@@ -168,9 +168,12 @@ jobs:
   docker:
     name: Docker ${{ matrix.app }}
     needs: [changes, check-api, check-frontend]
-    if: |
-      !failure() && !cancelled() &&
-      needs.changes.outputs.has_docker == 'true'
+    # Temporarily disabled: skip Docker image builds and GHCR pushes.
+    # Restore by putting the original condition back:
+    # if: |
+    #   !failure() && !cancelled() &&
+    #   needs.changes.outputs.has_docker == 'true'
+    if: false
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -221,10 +224,13 @@ jobs:
   deploy-rc:
     name: Deploy RC
     needs: [changes, docker]
-    if: |
-      !failure() && !cancelled() &&
-      github.event_name != 'pull_request' &&
-      (needs.changes.outputs.has_docker == 'true' || needs.changes.outputs.deploy == 'true')
+    # Temporarily disabled: skip RC app deploys.
+    # Restore by putting the original condition back:
+    # if: |
+    #   !failure() && !cancelled() &&
+    #   github.event_name != 'pull_request' &&
+    #   (needs.changes.outputs.has_docker == 'true' || needs.changes.outputs.deploy == 'true')
+    if: false
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

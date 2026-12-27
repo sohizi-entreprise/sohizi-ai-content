@@ -20,6 +20,8 @@ permissions:
 jobs:
   promote-and-deploy:
     name: Promote Images & Blue-Green Deploy to Prod
+    # Temporarily disabled: skip production image promotion and app deploys.
+    if: false
     runs-on: ubuntu-latest
     steps:
       - name: Checkout deployment configs
